@@ -49,6 +49,11 @@ private struct IntroCard: View {
 
     var body: some View {
         CardScaffold(palette: palette, eyebrow: "Your thread, wrapped", barTitle: "Text Wrapped") {
+            if let avatars = stats.avatars, !avatars.isEmpty {
+                AvatarGroup(avatars: avatars)
+                    .padding(.bottom, 4)
+                    .reveal(0.05)
+            }
             Text(stats.isGroup ? stats.title : "You &\n\(stats.otherName)")
                 .font(era.display(stats.isGroup ? 52 : 68))
                 .lineLimit(3)

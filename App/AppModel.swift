@@ -222,6 +222,8 @@ final class AppModel {
                 var stats = WrappedStats.compute(messages: DemoThread.messages(), title: DemoThread.name, otherName: DemoThread.name,
                                                  isGroup: false, nameFor: { _ in DemoThread.name })
                 stats.resolvePhotos(root: DemoThread.preparePhotos())
+                stats.avatars = [Avatar(name: "You", isMe: true, imageData: contacts.myPhoto() ?? DemoThread.avatar("🙂", 0x2B6BFF, 0x7FD1FF)),
+                                 Avatar(name: DemoThread.name, isMe: false, imageData: DemoThread.avatar("😎", 0xFF4F8B, 0xFFB86B))]
                 return stats
             }.value
         }
@@ -233,9 +235,24 @@ final class AppModel {
             var stats = WrappedStats.compute(messages: messages, title: title, otherName: otherName,
                                              isGroup: isGroup, nameFor: contacts.firstName(for:))
             stats.resolvePhotos(root: root)
+            stats.avatars = [Avatar(name: "You", isMe: true, imageData: contacts.myPhoto())]
+                + conversation.handles.prefix(4).map { Avatar(name: contacts.name(for: $0), isMe: false, imageData: contacts.photo(for: $0)) }
             return stats
         }.value
     }
+
+    #if os(iOS)
+    /// iOS can't read your own contact card, so you pick your photo once in the app.
+    var hasMyPhoto: Bool { FileManager.default.fileExists(atPath: ContactResolver.myPhotoURL.path) }
+
+    func setMyPhoto(_ data: Data?) {
+        if let data, let jpeg = PhotoLoader.jpegData(data, maxPixel: 480) {
+            try? jpeg.write(to: ContactResolver.myPhotoURL, options: .atomic)
+        } else {
+            try? FileManager.default.removeItem(at: ContactResolver.myPhotoURL)
+        }
+    }
+    #endif
 
     func reset() {
         database = nil

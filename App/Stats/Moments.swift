@@ -53,6 +53,19 @@ struct YearChapter: Identifiable, Sendable, Codable {
     var id: Int { year }
 }
 
+/// A face for the first page: you and the people in the thread.
+struct Avatar: Identifiable, Sendable, Codable {
+    var name: String
+    var isMe: Bool
+    var imageData: Data?
+    var id: String { (isMe ? "me:" : "them:") + name }
+
+    var initials: String {
+        let letters = name.split(separator: " ").prefix(2).compactMap { $0.first(where: \.isLetter) }
+        return letters.isEmpty ? "#" : String(letters).uppercased()
+    }
+}
+
 struct Milestone: Identifiable, Sendable, Codable {
     var date: Date
     var title: String
@@ -286,8 +299,17 @@ enum PhotoLoader {
     }
 
     static func jpegData(_ url: URL, maxPixel: Int) -> Data? {
-        guard let source = CGImageSourceCreateWithURL(url as CFURL, nil),
-              let image = thumbnail(source: source, maxPixel: maxPixel) else { return nil }
+        guard let source = CGImageSourceCreateWithURL(url as CFURL, nil) else { return nil }
+        return jpegData(source: source, maxPixel: maxPixel)
+    }
+
+    static func jpegData(_ data: Data, maxPixel: Int) -> Data? {
+        guard let source = CGImageSourceCreateWithData(data as CFData, nil) else { return nil }
+        return jpegData(source: source, maxPixel: maxPixel)
+    }
+
+    private static func jpegData(source: CGImageSource, maxPixel: Int) -> Data? {
+        guard let image = thumbnail(source: source, maxPixel: maxPixel) else { return nil }
         let data = NSMutableData()
         guard let dest = CGImageDestinationCreateWithData(data, UTType.jpeg.identifier as CFString, 1, nil) else { return nil }
         CGImageDestinationAddImage(dest, image, [kCGImageDestinationLossyCompressionQuality: 0.72] as CFDictionary)

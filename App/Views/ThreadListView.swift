@@ -39,6 +39,9 @@ struct ThreadListView: View {
                     Text("Sent from your Mac").font(.label(15, .bold)).textCase(nil)
                 }
             }
+            if search.isEmpty {
+                Section { MyPhotoRow().listRowBackground(Color.clear).listRowInsets(EdgeInsets()) }
+            }
             Section {
                 ForEach(filtered) { conversation in
                     Button { onPick(conversation) } label: { ThreadRow(conversation: conversation, sort: sort) }

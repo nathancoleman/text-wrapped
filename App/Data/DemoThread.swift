@@ -50,6 +50,28 @@ enum DemoThread {
         return dir
     }
 
+    /// A stand-in face for the demo: a gradient circle with an emoji.
+    static func avatar(_ emoji: String, _ c0: UInt32, _ c1: UInt32) -> Data? {
+        let size = 480
+        guard let ctx = CGContext(data: nil, width: size, height: size, bitsPerComponent: 8, bytesPerRow: 0,
+                                  space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue) else { return nil }
+        func color(_ hex: UInt32) -> CGColor {
+            CGColor(red: CGFloat((hex >> 16) & 0xFF) / 255, green: CGFloat((hex >> 8) & 0xFF) / 255, blue: CGFloat(hex & 0xFF) / 255, alpha: 1)
+        }
+        let gradient = CGGradient(colorsSpace: nil, colors: [color(c0), color(c1)] as CFArray, locations: [0, 1])!
+        ctx.drawLinearGradient(gradient, start: .zero, end: CGPoint(x: size, y: size), options: [])
+        let font = CTFontCreateWithName("AppleColorEmoji" as CFString, 260, nil)
+        let line = CTLineCreateWithAttributedString(NSAttributedString(string: emoji, attributes: [kCTFontAttributeName as NSAttributedString.Key: font]))
+        let b = CTLineGetBoundsWithOptions(line, .useGlyphPathBounds)
+        ctx.textPosition = CGPoint(x: (CGFloat(size) - b.width) / 2 - b.minX, y: (CGFloat(size) - b.height) / 2 - b.minY)
+        CTLineDraw(line, ctx)
+        guard let image = ctx.makeImage() else { return nil }
+        let data = NSMutableData()
+        guard let dest = CGImageDestinationCreateWithData(data, UTType.jpeg.identifier as CFString, 1, nil) else { return nil }
+        CGImageDestinationAddImage(dest, image, nil)
+        return CGImageDestinationFinalize(dest) ? data as Data : nil
+    }
+
     static func messages() -> [ChatMessage] {
         var rng = SplitMix64(seed: 42)
         let cal = Calendar.current

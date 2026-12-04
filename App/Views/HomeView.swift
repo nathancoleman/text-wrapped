@@ -1,3 +1,4 @@
+import PhotosUI
 import SwiftUI
 import UniformTypeIdentifiers
 
@@ -32,6 +33,8 @@ struct HomeView: View {
                     }
 
                     RemoteMacSection(onOpenWrap: { onOpenWrap($0, false) }).reveal(0.12)
+
+                    MyPhotoRow().reveal(0.14)
 
                     if !model.savedWraps.isEmpty {
                         VStack(alignment: .leading, spacing: 12) {
@@ -109,6 +112,45 @@ struct HomeView: View {
     }
 }
 
+#endif
+
+#if os(iOS)
+/// Lets you pick the photo shown for you on the first page (iOS can't read your own contact card).
+struct MyPhotoRow: View {
+    @Environment(AppModel.self) private var model
+    @State private var item: PhotosPickerItem?
+    @State private var version = 0
+
+    var body: some View {
+        let _ = version
+        HStack(spacing: 14) {
+            AvatarView(avatar: Avatar(name: "You", isMe: true, imageData: try? Data(contentsOf: ContactResolver.myPhotoURL)), side: 52)
+                .environment(\.era, .widget)
+            VStack(alignment: .leading, spacing: 2) {
+                Text("Your photo").font(.label(17, .heavy))
+                Text(model.hasMyPhoto ? "Shown next to your friend on the first page." : "Pick one to sit next to your friend on the first page.")
+                    .font(.label(13, .medium)).opacity(0.75)
+            }
+            Spacer()
+            PhotosPicker(selection: $item, matching: .images) {
+                Text(model.hasMyPhoto ? "Change" : "Choose").font(.label(15, .heavy))
+                    .padding(.horizontal, 14).padding(.vertical, 8)
+                    .background(.white.opacity(0.2), in: .capsule)
+            }
+        }
+        .padding(16)
+        .background(.white.opacity(0.12), in: .rect(cornerRadius: 24))
+        .foregroundStyle(.white)
+        .onChange(of: item) { _, newItem in
+            Task {
+                if let data = try? await newItem?.loadTransferable(type: Data.self) {
+                    model.setMyPhoto(data)
+                    version += 1
+                }
+            }
+        }
+    }
+}
 #endif
 
 struct Step: View {

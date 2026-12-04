@@ -59,6 +59,8 @@ struct WrappedStats: Identifiable, Sendable, Codable {
     var firstLoveYou: Moment?
     var chapters: [YearChapter] = []
     var firstPhoto: PhotoMoment?
+    /// You first, then the people in the thread. Optional so older wrap files still open.
+    var avatars: [Avatar]?
     /// Messages right after the first text, shown faded for context.
     var firstMessageAfter: [ChatMessage]?
 

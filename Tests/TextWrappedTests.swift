@@ -264,6 +264,8 @@ final class WrapArchiveTests: XCTestCase {
         s.embedPhotos(maxPixel: 400)
         XCTAssertTrue(s.photos.allSatisfy { $0.imageData != nil })
 
+        s.avatars = [Avatar(name: "You", isMe: true, imageData: DemoThread.avatar("🙂", 0x2B6BFF, 0x7FD1FF)),
+                     Avatar(name: "Alex", isMe: false, imageData: nil)]
         let url = try WrapArchive.writeTemporary(s)
         defer { try? FileManager.default.removeItem(at: url.deletingLastPathComponent()) }
         XCTAssertEqual(url.lastPathComponent, "You & Alex.textwrap")
@@ -277,6 +279,8 @@ final class WrapArchiveTests: XCTestCase {
         XCTAssertEqual(back.photos.count, s.photos.count)
         XCTAssertNil(back.photos.first?.url)
         XCTAssertNotNil(back.firstPhoto?.imageData, "the first photo travels with the wrap")
+        XCTAssertNotNil(back.avatars?.first?.imageData)
+        XCTAssertEqual(back.avatars?.last?.initials, "A")
         XCTAssertNotNil(PhotoLoader.thumbnail(back.photos[0], maxPixel: 200))
         XCTAssertEqual(back.pages, s.pages)
         XCTAssertTrue(s.me.replyTimes.isEmpty, "reply times shouldn't be shipped in wraps")

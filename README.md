@@ -8,7 +8,7 @@ A Wrapped-style recap of your entire Messages thread with one person (or group c
 
 ![Each year in the style of its iOS](docs/eras.jpg)
 
-Pick a thread and tap through a story of it. The story walks forward through the years, and each year's chapter is dressed as the iOS of that year: pinstripes and glossy bubbles for iOS 4–6, flat ultra-thin type for iOS 7–10, bold titles for iOS 11–12, dark mode for iOS 13, widgets for iOS 14–18, and Liquid Glass for today.
+Pick a thread and tap through a story of it. It opens with your photo and your friend's (their contact photo; yours from your Mac's My Card, or picked once in the iPhone app, since iOS doesn't let apps read your own card). The story walks forward through the years, and each year's chapter is dressed as the iOS of that year: pinstripes and glossy bubbles for iOS 4–6, flat ultra-thin type for iOS 7–10, bold titles for iOS 11–12, dark mode for iOS 13, widgets for iOS 14–18, and Liquid Glass for today.
 
 
 - Where it started: the date and the first text, plus the first photo

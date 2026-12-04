@@ -252,3 +252,69 @@ struct PhotosCard: View {
         }
     }
 }
+
+/// You and your friend (or up to five faces in a group), overlapping, framed the way that era framed people.
+struct AvatarGroup: View {
+    @Environment(\.era) private var era
+    let avatars: [Avatar]
+    var size: CGFloat = 112
+
+    var body: some View {
+        let shown = Array(avatars.prefix(5))
+        let side = shown.count > 2 ? size * 0.78 : size
+        HStack(spacing: -side * 0.22) {
+            ForEach(Array(shown.enumerated()), id: \.element.id) { i, avatar in
+                AvatarView(avatar: avatar, side: side)
+                    .zIndex(Double(shown.count - i))
+                    .rotationEffect(.degrees(era == .classic ? (i.isMultiple(of: 2) ? -4 : 4) : 0))
+            }
+        }
+    }
+}
+
+struct AvatarView: View {
+    @Environment(\.era) private var era
+    let avatar: Avatar
+    let side: CGFloat
+
+    var body: some View {
+        let image = avatar.imageData.flatMap { data -> CGImage? in
+            guard let source = CGImageSourceCreateWithData(data as CFData, nil) else { return nil }
+            return PhotoLoader.thumbnail(source: source, maxPixel: 480)
+        }
+        let face = ZStack {
+            if let image {
+                Image(decorative: image, scale: 1).resizable().scaledToFill()
+            } else {
+                LinearGradient(colors: avatar.isMe ? [Color(hex: 0x5AC8FA), Color(hex: 0x007AFF)] : [Color(hex: 0xFF9F0A), Color(hex: 0xFF2D55)],
+                               startPoint: .topLeading, endPoint: .bottomTrailing)
+                Text(avatar.isMe ? "You" : avatar.initials)
+                    .font(.system(size: side * (avatar.isMe ? 0.26 : 0.36), weight: .bold, design: .rounded))
+                    .foregroundStyle(.white)
+            }
+        }
+        .frame(width: side, height: side)
+
+        switch era {
+        case .classic:
+            // A contact photo of the time: rounded square, white border, soft drop shadow.
+            face.clipShape(.rect(cornerRadius: side * 0.1))
+                .padding(side * 0.04)
+                .background(.white, in: .rect(cornerRadius: side * 0.13))
+                .overlay(RoundedRectangle(cornerRadius: side * 0.13).stroke(Color(hex: 0x9AA3AE), lineWidth: 1))
+                .shadow(color: .black.opacity(0.35), radius: 3, y: 2)
+        case .flat:
+            face.clipShape(.circle)
+                .overlay(Circle().stroke(.white, lineWidth: side * 0.035))
+        case .glass:
+            face.clipShape(.circle)
+                .overlay(Circle().stroke(LinearGradient(colors: [.white.opacity(0.95), .white.opacity(0.25)], startPoint: .top, endPoint: .bottom),
+                                         lineWidth: side * 0.045))
+                .shadow(color: .black.opacity(0.25), radius: 10, y: 4)
+        default:
+            face.clipShape(.circle)
+                .overlay(Circle().stroke(era == .boldDark ? Color.black : .white, lineWidth: side * 0.05))
+                .shadow(color: .black.opacity(0.18), radius: 8, y: 3)
+        }
+    }
+}
