@@ -45,6 +45,10 @@ struct ChatMessage: Sendable, Hashable, Codable {
     var reactsTo: String?
     /// Attachment paths (relative to the Attachments folder) of images in this message.
     var photos: [String] = []
+    /// When the other side read it (needs read receipts). Optional fields keep older wrap files readable.
+    var dateRead: Date? = nil
+    var edited: Bool? = nil
+    var unsent: Bool? = nil
 }
 
 enum Handle {

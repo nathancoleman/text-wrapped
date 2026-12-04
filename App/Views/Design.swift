@@ -104,6 +104,10 @@ enum Format {
         if t < 60 { return "\(Int(t)) sec" }
         if t < 3600 { return "\(Int(t / 60)) min" }
         let hours = t / 3600
+        if hours >= 48 {
+            let days = hours / 24
+            return days < 10 ? String(format: "%.1f days", days) : "\(Int(days)) days"
+        }
         return hours < 10 ? String(format: "%.1f hr", hours) : "\(Int(hours)) hr"
     }
 

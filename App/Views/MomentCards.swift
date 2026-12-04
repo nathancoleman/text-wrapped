@@ -315,3 +315,124 @@ struct AvatarView: View {
         }
     }
 }
+
+struct LeftOnReadCard: View {
+    let stats: WrappedStats
+    let palette: Palette
+
+    var body: some View {
+        let a = stats.me.habits ?? Habits(), b = stats.them.habits ?? Habits()
+        CardScaffold(palette: palette, eyebrow: "Left on read") {
+            Text(a.leftOnRead == b.leftOnRead ? "You both do it." : a.leftOnRead > b.leftOnRead ? "You leave \(stats.otherName) on read." : "\(stats.otherName) leaves you on read.")
+                .font(.display(38)).fixedSize(horizontal: false, vertical: true).reveal(0.1)
+            HStack(spacing: 12) {
+                ReadTile(label: "You", count: a.leftOnRead, median: a.medianReadToReply).reveal(0.35)
+                ReadTile(label: stats.otherName, count: b.leftOnRead, median: b.medianReadToReply).reveal(0.5)
+            }
+            if let longest = [a.longestOnRead, b.longestOnRead].compactMap({ $0 }).max() {
+                let who = (a.longestOnRead ?? 0) >= (b.longestOnRead ?? 0) ? "You" : stats.otherName
+                Text("Longest time on read: \(Format.duration(longest)), by \(who).")
+                    .font(.label(17, .bold)).fixedSize(horizontal: false, vertical: true).opacity(0.85).reveal(0.9)
+            }
+            Text("Read, then no reply for 6+ hours. Only counts messages with read receipts on.")
+                .font(.label(14, .medium)).fixedSize(horizontal: false, vertical: true).opacity(0.65).reveal(1.1)
+        }
+    }
+}
+
+private struct ReadTile: View {
+    let label: String
+    let count: Int
+    let median: TimeInterval?
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text(label).font(.label(15, .heavy)).fixedSize(horizontal: false, vertical: true).opacity(0.8)
+            CountUp(value: count, delay: 0.4).font(.display(44)).lineLimit(1).minimumScaleFactor(0.1)
+            Text("times").font(.label(13, .bold)).opacity(0.7)
+            if let median {
+                Text("Usually replies \(Format.duration(median)) after reading").font(.label(13, .semibold))
+                    .fixedSize(horizontal: false, vertical: true).opacity(0.8)
+            }
+        }
+        .padding(18)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .eraPanel()
+    }
+}
+
+struct HabitsCard: View {
+    let stats: WrappedStats
+    let palette: Palette
+
+    var body: some View {
+        let a = stats.me.habits ?? Habits(), b = stats.them.habits ?? Habits()
+        let rows: [(String, String, Int, Int)] = [
+            ("text.bubble.fill", "Double texts", a.doubleTexts, b.doubleTexts),
+            ("flag.checkered", "Gets the last word", a.lastWords, b.lastWords),
+            ("sunrise.fill", "Starts the day", a.dayStarts, b.dayStarts),
+            ("moon.fill", "Ends the day", a.dayEnds, b.dayEnds),
+            ("hands.sparkles.fill", "Says sorry", a.apologies, b.apologies),
+            ("questionmark.bubble.fill", "Asks questions", stats.me.questions, stats.them.questions),
+            ("megaphone.fill", "ALL CAPS", a.allCaps, b.allCaps),
+            ("link", "Links sent", a.links, b.links),
+            ("pencil", "Edited a text", a.edited, b.edited),
+            ("arrow.uturn.backward", "Unsent a text", a.unsent, b.unsent),
+        ].filter { $0.2 + $0.3 > 0 }
+        CardScaffold(palette: palette, eyebrow: "Habits") {
+            Text("Who does what.").font(.display(38)).reveal(0.1)
+            VStack(spacing: 0) {
+                HStack {
+                    Spacer()
+                    Text("You").frame(width: 64, alignment: .trailing)
+                    Text(stats.isGroup ? "Others" : stats.otherName).minimumScaleFactor(0.6).multilineTextAlignment(.trailing).frame(width: 84, alignment: .trailing)
+                }
+                .font(.label(13, .heavy)).opacity(0.75).padding(.bottom, 8)
+                ForEach(Array(rows.enumerated()), id: \.offset) { i, row in
+                    HStack(spacing: 10) {
+                        Image(systemName: row.0).font(.system(size: 14, weight: .bold)).frame(width: 22)
+                        Text(row.1).font(.label(16, .bold)).fixedSize(horizontal: false, vertical: true)
+                        Spacer(minLength: 6)
+                        Text(row.2.formatted()).font(.label(17, row.2 > row.3 ? .black : .medium)).monospacedDigit()
+                            .opacity(row.2 >= row.3 ? 1 : 0.6).frame(width: 64, alignment: .trailing)
+                        Text(row.3.formatted()).font(.label(17, row.3 > row.2 ? .black : .medium)).monospacedDigit()
+                            .opacity(row.3 >= row.2 ? 1 : 0.6).frame(width: 84, alignment: .trailing)
+                    }
+                    .padding(.vertical, 9)
+                    .reveal(0.25 + Double(i) * 0.06)
+                    if i < rows.count - 1 { Divider().overlay(.white.opacity(0.25)) }
+                }
+            }
+            .padding(18)
+            .eraPanel()
+        }
+    }
+}
+
+struct AwardsCard: View {
+    let stats: WrappedStats
+    let palette: Palette
+
+    var body: some View {
+        CardScaffold(palette: palette, eyebrow: "The awards") {
+            Text("And the award goes to…").font(.display(36)).fixedSize(horizontal: false, vertical: true).reveal(0.1)
+            VStack(spacing: 10) {
+                ForEach(Array(stats.awards.enumerated()), id: \.element.id) { i, award in
+                    HStack(spacing: 14) {
+                        Image(systemName: award.symbol).font(.system(size: 20, weight: .bold)).frame(width: 40, height: 40)
+                            .eraPanel(radius: 20)
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(award.title).font(.label(13, .heavy)).textCase(.uppercase).tracking(0.8).opacity(0.75)
+                            Text(award.winner).font(.label(20, .black)).fixedSize(horizontal: false, vertical: true)
+                            Text(award.detail).font(.label(14, .semibold)).fixedSize(horizontal: false, vertical: true).opacity(0.8)
+                        }
+                        Spacer(minLength: 0)
+                    }
+                    .padding(14)
+                    .eraPanel()
+                    .reveal(0.3 + Double(i) * 0.1)
+                }
+            }
+        }
+    }
+}

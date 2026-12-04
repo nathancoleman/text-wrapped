@@ -143,10 +143,13 @@ final class MessagesDatabase: @unchecked Sendable {
         let attach = messageColumns.contains("cache_has_attachments") ? "m.cache_has_attachments" : "0"
         let guid = messageColumns.contains("guid") ? "IFNULL(m.guid, '')" : "''"
         let assocGUID = messageColumns.contains("associated_message_guid") ? "IFNULL(m.associated_message_guid, '')" : "''"
+        let dateRead = messageColumns.contains("date_read") ? "IFNULL(m.date_read, 0)" : "0"
+        let dateEdited = messageColumns.contains("date_edited") ? "IFNULL(m.date_edited, 0)" : "0"
+        let dateRetracted = messageColumns.contains("date_retracted") ? "IFNULL(m.date_retracted, 0)" : "0"
         let placeholders = conversation.chatIDs.map { _ in "?" }.joined(separator: ",")
         let photosByMessage = try photoPaths(chatIDs: conversation.chatIDs, placeholders: placeholders)
         let sql = """
-            SELECT DISTINCT m.ROWID, m.date, m.is_from_me, IFNULL(h.id, ''), m.text, \(body), \(assoc), \(attach), \(itemType), \(guid), \(assocGUID)
+            SELECT DISTINCT m.ROWID, m.date, m.is_from_me, IFNULL(h.id, ''), m.text, \(body), \(assoc), \(attach), \(itemType), \(guid), \(assocGUID), \(dateRead), \(dateEdited), \(dateRetracted)
             FROM chat_message_join j
             JOIN message m ON m.ROWID = j.message_id
             LEFT JOIN handle h ON h.ROWID = m.handle_id
@@ -183,7 +186,9 @@ final class MessagesDatabase: @unchecked Sendable {
                 text = Reaction.quotedText(text) ?? ""
             }
             let photos = photosByMessage[sqlite3_column_int64(stmt, 0)] ?? []
-            if reaction == nil, text.isEmpty, !hasAttachment, photos.isEmpty { return }
+            let unsent = sqlite3_column_int64(stmt, 13) != 0
+            if reaction == nil, text.isEmpty, !hasAttachment, photos.isEmpty, !unsent { return }
+            let readRaw = sqlite3_column_int64(stmt, 11)
 
             let fromMe = sqlite3_column_int64(stmt, 2) != 0
             result.append(ChatMessage(
@@ -195,7 +200,10 @@ final class MessagesDatabase: @unchecked Sendable {
                 reaction: reaction,
                 hasAttachment: hasAttachment || !photos.isEmpty,
                 reactsTo: reactsTo,
-                photos: reaction == nil ? photos : []))
+                photos: reaction == nil ? photos : [],
+                dateRead: readRaw > 0 ? Self.date(fromAppleTime: readRaw) : nil,
+                edited: sqlite3_column_int64(stmt, 12) != 0 ? true : nil,
+                unsent: unsent ? true : nil))
         }
         return result
     }

@@ -5,10 +5,10 @@ import SwiftUI
 enum StoryPage: Hashable {
     case intro, firstMessage, firstPhoto
     case year(Int)
-    case milestones, total, split, starter, reply, lovedMessages, clock, streak, funniest, words, signature, photos, emoji, reactions, love, summary
+    case milestones, total, split, starter, reply, leftOnRead, habits, awards, lovedMessages, clock, streak, funniest, words, signature, photos, emoji, reactions, love, summary
 
     static let recap: [StoryPage] = [
-        .milestones, .total, .split, .starter, .reply, .lovedMessages, .clock, .streak,
+        .milestones, .total, .split, .starter, .reply, .leftOnRead, .habits, .awards, .lovedMessages, .clock, .streak,
         .funniest, .words, .signature, .photos, .emoji, .reactions, .love, .summary,
     ]
 
@@ -23,6 +23,9 @@ enum StoryPage: Hashable {
         case .split: .ocean
         case .starter: .lime
         case .reply: .ember
+        case .leftOnRead: .midnight
+        case .habits: .ocean
+        case .awards: .sunset
         case .lovedMessages: .candy
         case .clock: .midnight
         case .streak: .sunset
@@ -58,6 +61,9 @@ extension WrappedStats {
         pages += StoryPage.recap.filter { page in
             switch page {
             case .milestones: milestones.count >= 3
+            case .leftOnRead: !isGroup && hasReadData
+            case .habits: me.habits != nil
+            case .awards: awards.count >= 3
             case .lovedMessages: !mostLoved.isEmpty
             case .funniest: !funniest.isEmpty
             case .photos: photos.count >= 3

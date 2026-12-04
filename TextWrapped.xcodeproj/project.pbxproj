@@ -19,6 +19,7 @@
 		349BE2482D01AD64F2749F93 /* RemoteViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4BF468715BE98BCDFEC17815 /* RemoteViews.swift */; };
 		35A80BDB3A1D5B5536530606 /* AttributedBodyDecoder.swift in Sources */ = {isa = PBXBuildFile; fileRef = FAB5A7919D2B2DDA38D25AAC /* AttributedBodyDecoder.swift */; };
 		38DB8FDE2D9E58B5D476502E /* ThreadSort.swift in Sources */ = {isa = PBXBuildFile; fileRef = 012783FDDC8A0DC42A01933B /* ThreadSort.swift */; };
+		39A494EF66AEDDCEC43705C2 /* Habits.swift in Sources */ = {isa = PBXBuildFile; fileRef = 94859594F7A85B8C7CC9A3CD /* Habits.swift */; };
 		3A0AFF099EA968D8E201316F /* Info.plist in Resources */ = {isa = PBXBuildFile; fileRef = 95B0E4FF33B14ED38C1AC2A4 /* Info.plist */; };
 		3CDA91FB04E011562CB5FF55 /* WrappedStats.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3EF34759E4F6E1E66FEE5269 /* WrappedStats.swift */; };
 		41F00551EE0E397022FCCA38 /* ThreadListView.swift in Sources */ = {isa = PBXBuildFile; fileRef = DDA4E28FFA748C2831CBBE26 /* ThreadListView.swift */; };
@@ -52,6 +53,7 @@
 		B7BCF8E61ACE8CA2A941E898 /* RemoteServer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4958BEAD259CACCE93693F9D /* RemoteServer.swift */; };
 		BEE2287BD53A0CFFEC1A869A /* MacRootView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2607E688833AA79A43CE3FEE /* MacRootView.swift */; };
 		C1FC8F945594469E7E2E2F17 /* DemoThread.swift in Sources */ = {isa = PBXBuildFile; fileRef = 82C3F089C8DDE08C8D5BF19A /* DemoThread.swift */; };
+		DDA48DE3832FCB5ECCB9A53B /* Habits.swift in Sources */ = {isa = PBXBuildFile; fileRef = 94859594F7A85B8C7CC9A3CD /* Habits.swift */; };
 		E05EAA62C127415EBF73CB8A /* WrapArchive.swift in Sources */ = {isa = PBXBuildFile; fileRef = 799EDD3C5027709586A221E6 /* WrapArchive.swift */; };
 		E420A84F8329509208DA28D0 /* ChatMessage.swift in Sources */ = {isa = PBXBuildFile; fileRef = BD3C73CEE92985B482EE802A /* ChatMessage.swift */; };
 		E4EBD9835389C64677B02AC8 /* AttributedBodyDecoder.swift in Sources */ = {isa = PBXBuildFile; fileRef = FAB5A7919D2B2DDA38D25AAC /* AttributedBodyDecoder.swift */; };
@@ -91,6 +93,7 @@
 		82C3F089C8DDE08C8D5BF19A /* DemoThread.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DemoThread.swift; sourceTree = "<group>"; };
 		8336EFF75648CFDD4A89DA77 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		8CD1838378F542A5EA01B8F3 /* AppModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppModel.swift; sourceTree = "<group>"; };
+		94859594F7A85B8C7CC9A3CD /* Habits.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Habits.swift; sourceTree = "<group>"; };
 		95B0E4FF33B14ED38C1AC2A4 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
 		A04B1EB0060BBC8D318AF471 /* MessagesDatabase.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MessagesDatabase.swift; sourceTree = "<group>"; };
 		AD1E999ABCA7336B2B0AD189 /* Era.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Era.swift; sourceTree = "<group>"; };
@@ -127,6 +130,7 @@
 		4480B71318340711B9A49271 /* Stats */ = {
 			isa = PBXGroup;
 			children = (
+				94859594F7A85B8C7CC9A3CD /* Habits.swift */,
 				6E45FC40366F519F73D64A1A /* Moments.swift */,
 				3EF34759E4F6E1E66FEE5269 /* WrappedStats.swift */,
 			);
@@ -367,6 +371,7 @@
 				507E2365B6CA2DF5AB89C719 /* DemoThread.swift in Sources */,
 				F0D4F19A8997676115813BF8 /* Design.swift in Sources */,
 				6C2A4BBC82ABE91F09FD5132 /* Era.swift in Sources */,
+				DDA48DE3832FCB5ECCB9A53B /* Habits.swift in Sources */,
 				8B0DBBA513D0265948227650 /* HomeView.swift in Sources */,
 				BEE2287BD53A0CFFEC1A869A /* MacRootView.swift in Sources */,
 				8A8525C5D74ABB03EECC34E1 /* MessagesDatabase.swift in Sources */,
@@ -397,6 +402,7 @@
 				C1FC8F945594469E7E2E2F17 /* DemoThread.swift in Sources */,
 				54A9F9830872C21374EC43C6 /* Design.swift in Sources */,
 				202B031B3A978E5158BC7685 /* Era.swift in Sources */,
+				39A494EF66AEDDCEC43705C2 /* Habits.swift in Sources */,
 				0F2A6DC534B8A002AFCF899F /* HomeView.swift in Sources */,
 				B417969B27E48736F3A1D894 /* MacRootView.swift in Sources */,
 				8E2DF03D1384BC0C88A51C24 /* MessagesDatabase.swift in Sources */,

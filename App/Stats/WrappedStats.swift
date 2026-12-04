@@ -27,6 +27,8 @@ struct WrappedStats: Identifiable, Sendable, Codable {
         var signatureWords: [String] = []
 
         var reactionTotal: Int { reactions.values.reduce(0, +) }
+        /// Optional so wraps made before these existed still open.
+        var habits: Habits?
     }
 
     var id = UUID()
@@ -89,7 +91,7 @@ extension WrappedStats {
         stats.isGroup = isGroup
 
         let sorted = raw.sorted { $0.date < $1.date }
-        let content = sorted.filter { $0.reaction == nil }
+        let content = sorted.filter { $0.reaction == nil && $0.unsent != true }
 
         for m in sorted where m.reaction != nil {
             if m.isFromMe { stats.me.reactions[m.reaction!, default: 0] += 1 } else { stats.them.reactions[m.reaction!, default: 0] += 1 }
@@ -214,6 +216,7 @@ extension WrappedStats {
             stats[keyPath: keyPath].replyTimes = []
         }
         stats.findMoments(sorted: sorted, content: content, nameFor: nameFor)
+        stats.findHabits(sorted: sorted, content: content, calendar: calendar)
         return stats
     }
 

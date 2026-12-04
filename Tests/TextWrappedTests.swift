@@ -343,3 +343,50 @@ final class StoryRendererTests: XCTestCase {
         XCTAssertGreaterThan(long.size.height, 640, "a card with long messages renders taller rather than truncating")
     }
 }
+
+final class HabitsTests: XCTestCase {
+    private var cal: Calendar { var c = Calendar(identifier: .gregorian); c.timeZone = TimeZone(identifier: "UTC")!; return c }
+    private func at(_ day: Int, _ hour: Double) -> Date {
+        cal.date(from: DateComponents(year: 2024, month: 3, day: day))!.addingTimeInterval(hour * 3600)
+    }
+    private func m(_ day: Int, _ hour: Double, me: Bool, _ text: String, readAfter: Double? = nil, edited: Bool = false, unsent: Bool = false) -> ChatMessage {
+        let date = at(day, hour)
+        return ChatMessage(guid: UUID().uuidString, date: date, isFromMe: me, sender: me ? "" : "5551234567", text: text, reaction: nil,
+                           hasAttachment: false, dateRead: readAfter.map { date.addingTimeInterval($0 * 3600) },
+                           edited: edited ? true : nil, unsent: unsent ? true : nil)
+    }
+
+    func testHabits() {
+        let messages = [
+            m(1, 9, me: true, "good morning", readAfter: 0.1),
+            m(1, 9.2, me: false, "morning! SO TIRED", readAfter: 0.05),
+            m(1, 10, me: true, "sorry, running late", readAfter: 0.5),     // they read at 10:30, reply 18:00 → left on read
+            m(1, 18, me: false, "here https://example.com", readAfter: 0.1, edited: true),
+            m(1, 18.5, me: false, "hello??"),                              // double text (30 min later, no reply)
+            m(1, 18.6, me: true, "", unsent: true),
+            m(2, 8, me: false, "yo"),
+        ]
+        let s = WrappedStats.compute(messages: messages, title: "Alex", otherName: "Alex", isGroup: false, nameFor: { _ in "Alex" }, calendar: cal)
+        let me = s.me.habits!, them = s.them.habits!
+        XCTAssertEqual(them.leftOnRead, 1, "Alex read 'sorry, running late' and waited 7.5 hours")
+        XCTAssertEqual(them.longestOnRead ?? 0, 7.5 * 3600, accuracy: 1)
+        XCTAssertEqual(me.leftOnRead, 0)
+        XCTAssertEqual(them.doubleTexts, 2, "'hello??' and next morning's 'yo' both follow an unanswered text")
+        XCTAssertEqual(me.apologies, 1)
+        XCTAssertEqual(them.allCaps, 0, "mixed-case text isn't ALL CAPS")
+        XCTAssertEqual(them.links, 1)
+        XCTAssertEqual(them.edited, 1)
+        XCTAssertEqual(me.unsent, 1)
+        XCTAssertEqual(me.dayStarts, 1)
+        XCTAssertEqual(them.dayStarts, 1)
+        XCTAssertEqual(them.lastWords, 1, "Alex's 'hello??' came before the overnight quiet")
+        XCTAssertEqual(s.total, 6, "unsent messages aren't counted as messages")
+    }
+
+    func testDemoHasEveryFunFact() {
+        let s = WrappedStats.compute(messages: DemoThread.messages(), title: "Alex", otherName: "Alex", isGroup: false, nameFor: { _ in "Alex" })
+        XCTAssertTrue(s.hasReadData)
+        XCTAssertGreaterThanOrEqual(s.awards.count, 6)
+        XCTAssertTrue(s.pages.contains(.leftOnRead) && s.pages.contains(.habits) && s.pages.contains(.awards))
+    }
+}

@@ -201,6 +201,21 @@ enum DemoThread {
             day = (cal.component(.year, from: next) == 2020 && cal.component(.month, from: next) == 1 && cal.component(.day, from: next) == 6)
                 ? cal.date(byAdding: .day, value: 21, to: next)! : next
         }
+        // Read receipts: each message is read a little before the reply (sometimes the reply waits hours).
+        out.sort { $0.date < $1.date }
+        var rng2 = SplitMix64(seed: 7)
+        for i in out.indices where out[i].reaction == nil {
+            guard let j = out[(i + 1)...].firstIndex(where: { $0.reaction == nil && $0.isFromMe != out[i].isFromMe }) else { continue }
+            let gap = out[j].date.timeIntervalSince(out[i].date)
+            let readAfter = min(gap * 0.6, 5 + rng2.nextDouble() * 900)
+            out[i].dateRead = out[i].date.addingTimeInterval(readAfter)
+            if rng2.nextDouble() < 0.008 { out[i].edited = true }
+        }
+        for _ in 0..<14 {
+            let base = out[Int(rng2.nextDouble() * Double(out.count))]
+            out.append(ChatMessage(date: base.date.addingTimeInterval(40), isFromMe: rng2.nextDouble() < 0.6, sender: handle, text: "",
+                                   reaction: nil, hasAttachment: false, unsent: true))
+        }
         return out.sorted { $0.date < $1.date }
     }
 }
