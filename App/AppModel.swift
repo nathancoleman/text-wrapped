@@ -119,7 +119,8 @@ final class AppModel {
                 return (db, try db.conversations())
             }.value
             database = db
-            conversations = list.map { conversation in
+            let contacts = contacts
+            conversations = Conversation.mergedByPerson(list, canonical: contacts.canonical).map { conversation in
                 var c = conversation
                 c.title = title(for: c)
                 return c
@@ -372,7 +373,12 @@ final class AppModel {
         guard let database else { throw MessagesDatabaseError.notMessagesDatabase }
         let root = attachmentsRoot
         return try await Task.detached(priority: .userInitiated) {
-            let messages = try database.messages(in: conversation)
+            // One person per contact, however many numbers and emails they text from.
+            let messages = try database.messages(in: conversation).map { m -> ChatMessage in
+                var m = m
+                if !m.sender.isEmpty { m.sender = contacts.canonical(m.sender) }
+                return m
+            }
             var stats = WrappedStats.compute(messages: messages, title: title, otherName: otherName,
                                              isGroup: isGroup, nameFor: contacts.firstName(for:))
             stats.resolvePhotos(root: root)

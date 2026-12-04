@@ -37,7 +37,7 @@ struct ChatMessage: Sendable, Hashable, Codable {
     let date: Date
     let isFromMe: Bool
     /// Normalized handle of the sender (empty when `isFromMe`).
-    let sender: String
+    var sender: String
     let text: String
     let reaction: Reaction?
     let hasAttachment: Bool

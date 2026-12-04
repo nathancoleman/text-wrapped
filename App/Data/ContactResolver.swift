@@ -6,6 +6,8 @@ final class ContactResolver: @unchecked Sendable {
     private(set) var names: [String: String] = [:]
     /// Handle → contact identifier, so photos can be fetched only when a wrap needs them.
     private(set) var contactIDs: [String: String] = [:]
+    /// Handle → the handle that stands for that contact (all of a person's numbers and emails share one).
+    private(set) var canonicalHandles: [String: String] = [:]
 
     func load() async {
         let status = CNContactStore.authorizationStatus(for: .contacts)
@@ -43,7 +45,17 @@ final class ContactResolver: @unchecked Sendable {
         }.value
         self.names = names
         contactIDs = ids
+        var byContact: [String: [String]] = [:]
+        for (handle, id) in ids { byContact[id, default: []].append(handle) }
+        var canonical: [String: String] = [:]
+        for handles in byContact.values {
+            let rep = handles.sorted().first!
+            for h in handles { canonical[h] = rep }
+        }
+        canonicalHandles = canonical
     }
+
+    func canonical(_ handle: String) -> String { canonicalHandles[handle] ?? handle }
 
     /// The small contact photo Messages shows in its list.
     func thumbnail(for handle: String) -> Data? {

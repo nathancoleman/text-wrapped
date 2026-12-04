@@ -253,7 +253,7 @@ private struct SplitCard: View {
             Text(headline).font(.display(42)).minimumScaleFactor(0.6).reveal(0.1)
             if stats.isGroup {
                 VStack(spacing: 12) {
-                    ForEach(Array(stats.leaderboard.prefix(6).enumerated()), id: \.element.id) { i, row in
+                    ForEach(Array(stats.leaderboard.prefix(6).enumerated()), id: \.offset) { i, row in
                         BarRow(label: row.label, count: row.count, max: stats.leaderboard.first?.count ?? 1, ink: palette.ink)
                             .reveal(0.35 + Double(i) * 0.1)
                     }
@@ -533,7 +533,7 @@ private struct ReactionsCard: View {
             PersonStats(id: "them", name: stats.otherName, isMe: false, laughs: stats.them.laughs),
         ]
         guard let best = people.map(\.laughs).max(), best > 0 else { return "" }
-        let leaders = people.filter { $0.laughs == best }.sorted { $0.isMe != $1.isMe ? $0.isMe : $0.messages > $1.messages }
+        let leaders = people.filter { $0.laughs == best }.sorted { $0.isMe != $1.isMe ? $0.isMe : $0.messages != $1.messages ? $0.messages > $1.messages : $0.name < $1.name }
         let names = WrappedStats.names(leaders.map(\.name))
         return leaders.count == 1 && !leaders[0].isMe ? "\(names) laughs the most." : "\(names) laugh the most."
     }

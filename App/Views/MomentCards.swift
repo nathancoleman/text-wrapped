@@ -271,7 +271,7 @@ struct AvatarGroup: View {
         let shown = Array(avatars.prefix(5))
         let side = shown.count > 2 ? size * 0.78 : size
         HStack(spacing: -side * 0.22) {
-            ForEach(Array(shown.enumerated()), id: \.element.id) { i, avatar in
+            ForEach(Array(shown.enumerated()), id: \.offset) { i, avatar in
                 AvatarView(avatar: avatar, side: side)
                     .zIndex(Double(shown.count - i))
                     .rotationEffect(.degrees(era == .classic ? (i.isMultiple(of: 2) ? -4 : 4) : 0))

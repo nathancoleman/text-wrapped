@@ -124,7 +124,11 @@ extension WrappedStats {
             let scored = people.compactMap { p in value(p).map { (p, $0) } }.filter { $0.1 > 0 }
             guard let best = (lowerWins ? scored.map(\.1).min() : scored.map(\.1).max()) else { return }
             // You first, then by how much they text.
-            let winners = scored.filter { $0.1 == best }.map(\.0).sorted { $0.isMe != $1.isMe ? $0.isMe : $0.messages > $1.messages }
+            let winners: [PersonStats] = scored.filter { $0.1 == best }.map { $0.0 }.sorted { (a: PersonStats, b: PersonStats) -> Bool in
+                if a.isMe != b.isMe { return a.isMe }
+                if a.messages != b.messages { return a.messages > b.messages }
+                return a.name < b.name
+            }
             list.append(Award(title: title, symbol: symbol, winner: Self.names(winners.map(\.name)), detail: detail(best),
                               winnerIDs: winners.map(\.id)))
         }

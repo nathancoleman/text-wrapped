@@ -2,7 +2,7 @@ import Foundation
 import SQLite3
 
 struct Conversation: Identifiable, Hashable, Sendable {
-    let id: String
+    var id: String
     var chatIDs: [Int64]
     var handles: [String]
     var groupName: String
@@ -341,5 +341,35 @@ final class MessagesDatabase: @unchecked Sendable {
         guard let ptr = sqlite3_column_blob(stmt, col) else { return nil }
         let count = Int(sqlite3_column_bytes(stmt, col))
         return count > 0 ? Data(bytes: ptr, count: count) : nil
+    }
+}
+
+extension Conversation {
+    /// Messages keeps a separate sender (and often a separate thread) per phone number and email.
+    /// `canonical` maps every handle of one contact to a single handle, so the same person, or the
+    /// same group of people, becomes one thread.
+    static func mergedByPerson(_ list: [Conversation], canonical: (String) -> String) -> [Conversation] {
+        var merged: [String: Conversation] = [:]
+        for var c in list {
+            let people = Array(Set(c.handles.map(canonical))).sorted()
+            let key = people.count > 1 ? "g:\(c.groupName)|\(people.joined(separator: ","))" : "p:\(people.first ?? c.id)"
+            c.handles = people
+            c.id = key
+            guard var e = merged[key] else { merged[key] = c; continue }
+            if people.count <= 1, c.messageCount > e.messageCount {
+                // One-on-one: open the busier of the person's threads in Messages, not a group of both addresses.
+                e.addresses = c.addresses
+            } else if people.count > 1 {
+                e.addresses = Array(Set(e.addresses + c.addresses)).sorted()
+            }
+            e.chatIDs += c.chatIDs
+            e.messageCount += c.messageCount
+            e.firstDate = [e.firstDate, c.firstDate].compactMap { $0 }.min()
+            e.lastDate = [e.lastDate, c.lastDate].compactMap { $0 }.max()
+            if e.groupPhotoPath == nil { e.groupPhotoPath = c.groupPhotoPath }
+            if e.groupName.isEmpty { e.groupName = c.groupName }
+            merged[key] = e
+        }
+        return merged.values.sorted { $0.messageCount > $1.messageCount }
     }
 }

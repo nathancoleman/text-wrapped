@@ -478,3 +478,42 @@ final class YearFileTests: XCTestCase {
         XCTAssertThrowsError(try WrapArchive.read(url), "a year file isn't a thread wrap")
     }
 }
+
+final class PersonMergeTests: XCTestCase {
+    /// Caylie texts from a phone number and an email; both belong to her contact.
+    private let canonical: (String) -> String = { ["caylie@example.com": "5550001111"][$0] ?? $0 }
+
+    func testThreadsWithTheSamePersonMerge() {
+        let phone = Conversation(id: "p:5550001111", chatIDs: [1], handles: ["5550001111"], groupName: "", title: "", messageCount: 900,
+                                 firstDate: Date(timeIntervalSince1970: 100), lastDate: Date(timeIntervalSince1970: 900), addresses: ["+15550001111"])
+        let email = Conversation(id: "p:caylie@example.com", chatIDs: [2], handles: ["caylie@example.com"], groupName: "", title: "", messageCount: 100,
+                                 firstDate: Date(timeIntervalSince1970: 50), lastDate: Date(timeIntervalSince1970: 500), addresses: ["caylie@example.com"])
+        let groupA = Conversation(id: "g1", chatIDs: [3], handles: ["5550001111", "5552223333"], groupName: "Crew", title: "", messageCount: 10)
+        let groupB = Conversation(id: "g2", chatIDs: [4], handles: ["caylie@example.com", "5552223333"], groupName: "Crew", title: "", messageCount: 5)
+        let merged = Conversation.mergedByPerson([phone, email, groupA, groupB], canonical: canonical)
+        XCTAssertEqual(merged.count, 2)
+        let caylie = merged.first { !$0.isGroup }!
+        XCTAssertEqual(Set(caylie.chatIDs), [1, 2])
+        XCTAssertEqual(caylie.messageCount, 1000)
+        XCTAssertEqual(caylie.firstDate, Date(timeIntervalSince1970: 50))
+        XCTAssertEqual(caylie.addresses, ["+15550001111"], "Open in Messages goes to her busier thread, not a group of both addresses")
+        XCTAssertEqual(Set(merged.first { $0.isGroup }!.chatIDs), [3, 4])
+    }
+
+    func testOnePersonInTheLeaderboard() {
+        var t = Date(timeIntervalSinceReferenceDate: 700_000_000)
+        var messages: [ChatMessage] = []
+        for (i, sender) in ["5550001111", "caylie@example.com", "5552223333", ""].enumerated() {
+            for _ in 0..<(i + 1) {
+                t.addTimeInterval(60)
+                messages.append(ChatMessage(guid: UUID().uuidString, date: t, isFromMe: sender.isEmpty, sender: canonical(sender), text: "hey",
+                                            reaction: nil, hasAttachment: false))
+            }
+        }
+        let names = ["5550001111": "Caylie", "5552223333": "Katherine"]
+        let s = WrappedStats.compute(messages: messages, title: "Crew", otherName: "Crew", isGroup: true, nameFor: { names[$0] ?? "?" })
+        XCTAssertEqual(s.leaderboard.map(\.label), ["You", "Caylie", "Katherine"])
+        XCTAssertEqual(s.leaderboard.first { $0.label == "Caylie" }?.count, 3, "phone (1) + email (2)")
+        XCTAssertEqual(s.people?.filter { $0.name == "Caylie" }.count, 1)
+    }
+}
