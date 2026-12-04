@@ -27,17 +27,6 @@ enum Era: String, Sendable, Codable {
         }
     }
 
-    /// The version most people were on for most of that year (new versions ship each September).
-    static func iOSName(year: Int) -> String {
-        switch year {
-        case ...2007: "iPhone OS 1"
-        case 2008: "iPhone OS 2"
-        case 2009: "iPhone OS 3"
-        case 2010...2024: "iOS \(year - 2006)"
-        default: "iOS 26"
-        }
-    }
-
     var isLight: Bool { [.classic, .flat, .bold].contains(self) }
 
     /// Text color on this era's background.

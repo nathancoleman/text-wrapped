@@ -13,9 +13,10 @@ struct MacRootView: View {
     @State private var importing = false
     @State private var wrapURL: URL?
     @State private var pairing = false
+    @AppStorage("threadSort") private var sort: ThreadSort = .messages
 
     private var threads: [Conversation] {
-        let base = model.conversations.filter { $0.messageCount >= 10 }
+        let base = sort.sorted(model.conversations.filter { $0.messageCount >= 10 })
         guard !search.isEmpty else { return base }
         return base.filter { $0.title.localizedCaseInsensitiveContains(search) || $0.handles.contains { $0.contains(search) } }
     }
@@ -25,7 +26,7 @@ struct MacRootView: View {
             List(selection: $selection) {
                 if model.phase == .ready {
                     Section("Threads") {
-                        ForEach(threads) { ThreadRow(conversation: $0).tag($0.id) }
+                        ForEach(threads) { ThreadRow(conversation: $0, sort: sort).tag($0.id) }
                     }
                 }
                 Section("Try it") {
@@ -39,6 +40,7 @@ struct MacRootView: View {
                     Button { Task { await model.refreshLocal() } } label: { Label("Reload Messages", systemImage: "arrow.clockwise") }
                         .help("Reload Messages (⌘R)")
                 }
+                ToolbarItem { ThreadSortMenu(sort: $sort) }
                 ToolbarItem {
                     Button { pairing = true } label: {
                         Label("Pair iPhone", systemImage: model.remote.connectedDevices > 0 ? "iphone.radiowaves.left.and.right" : "iphone")

@@ -70,9 +70,10 @@ struct RemoteThreadsView: View {
     @State private var working: RemoteThread?
     @State private var progress = ""
     @State private var error: String?
+    @AppStorage("threadSort") private var sort: ThreadSort = .messages
 
     private var filtered: [RemoteThread] {
-        let threads = model.remote.threads
+        let threads = sort.sorted(model.remote.threads)
         return search.isEmpty ? threads : threads.filter { $0.title.localizedCaseInsensitiveContains(search) }
     }
 
@@ -86,7 +87,7 @@ struct RemoteThreadsView: View {
                     Button { build(thread) } label: {
                         ThreadRow(conversation: Conversation(id: thread.id, chatIDs: [], handles: thread.isGroup ? ["", " "] : [""],
                                                              groupName: "", title: thread.title, messageCount: thread.messageCount,
-                                                             firstDate: thread.firstDate, lastDate: thread.lastDate))
+                                                             firstDate: thread.firstDate, lastDate: thread.lastDate), sort: sort)
                     }
                     .listRowBackground(Color.white.opacity(0.06))
                     .disabled(working != nil)
@@ -100,6 +101,7 @@ struct RemoteThreadsView: View {
         .navigationTitle("Pick a thread")
         .searchable(text: $search, prompt: "Search people")
         .refreshable { await model.remote.refreshThreads() }
+        .toolbar { ThreadSortMenu(sort: $sort) }
         .task { if model.remote.threads.isEmpty { await model.remote.refreshThreads() } }
         .overlay {
             if let working {

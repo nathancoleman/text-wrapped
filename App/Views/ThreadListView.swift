@@ -7,9 +7,10 @@ struct ThreadListView: View {
     let onOpenWrap: (URL) -> Void
     @State private var search = ""
     @State private var confirmingReset = false
+    @AppStorage("threadSort") private var sort: ThreadSort = .messages
 
     private var filtered: [Conversation] {
-        let base = model.conversations.filter { $0.messageCount >= 10 }
+        let base = sort.sorted(model.conversations.filter { $0.messageCount >= 10 })
         guard !search.isEmpty else { return base }
         return base.filter { $0.title.localizedCaseInsensitiveContains(search) || $0.handles.contains { $0.contains(search) } }
     }
@@ -40,7 +41,7 @@ struct ThreadListView: View {
             }
             Section {
                 ForEach(filtered) { conversation in
-                    Button { onPick(conversation) } label: { ThreadRow(conversation: conversation) }
+                    Button { onPick(conversation) } label: { ThreadRow(conversation: conversation, sort: sort) }
                         .listRowBackground(Color.white.opacity(0.06))
                 }
             } header: {
@@ -52,6 +53,7 @@ struct ThreadListView: View {
         .navigationTitle("Text Wrapped")
         .searchable(text: $search, prompt: "Search people")
         .toolbar {
+            ThreadSortMenu(sort: $sort)
             Menu {
                 Button("Try the demo thread", systemImage: "sparkles") { onPick(DemoThread.conversation) }
                 Button("Delete imported messages", systemImage: "trash", role: .destructive) { confirmingReset = true }
@@ -69,6 +71,7 @@ struct ThreadListView: View {
 
 struct ThreadRow: View {
     let conversation: Conversation
+    var sort: ThreadSort = .messages
 
     private static let palettes: [Palette] = [.sunset, .electric, .lime, .ocean, .candy, .ember, .mint]
 
@@ -102,11 +105,7 @@ struct ThreadRow: View {
         return letters.isEmpty ? "#" : String(letters).uppercased()
     }
 
-    private var subtitle: String {
-        var parts = ["\(conversation.messageCount.formatted()) messages"]
-        if let first = conversation.firstDate { parts.append("since \(first.formatted(.dateTime.year()))") }
-        return parts.joined(separator: " · ")
-    }
+    private var subtitle: String { sort.subtitle(conversation) }
 }
 
 #if os(iOS)

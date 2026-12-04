@@ -11,9 +11,9 @@ A Wrapped-style recap of your entire Messages thread with one person (or group c
 Pick a thread and tap through a story of it. The story walks forward through the years, and each year's chapter is dressed as the iOS of that year: pinstripes and glossy bubbles for iOS 4–6, flat ultra-thin type for iOS 7–10, bold titles for iOS 11–12, dark mode for iOS 13, widgets for iOS 14–18, and Liquid Glass for today.
 
 
-- Where it started: the date and the first text
+- Where it started: the date and the first text, plus the first photo
 - The big dates: first photo, first "love you" (and who said it first), message #10,000, back in touch after a quiet spell
-- Messages that landed: the texts that got hearts and warm replies
+- Messages that landed: the texts that got hearts and warm replies, with the messages around them shown faded for context
 - Funniest moment, with the replies it got
 - Most loved photo and a grid of photos worth keeping
 - Total messages, and who sends more
@@ -29,6 +29,10 @@ Pick a thread and tap through a story of it. The story walks forward through the
 ## Privacy
 
 Everything runs on your own devices. No accounts, no servers, no analytics, no network requests. Contacts are read only to turn phone numbers into names. The imported database is stored in the app's sandbox, excluded from backups, and can be deleted from the thread list menu.
+
+## Picking a thread
+
+Thread lists (iPhone, Mac, and the Mac's list seen from the iPhone) sort by most messages, most recent, longest running, first texted, or name. The choice is remembered.
 
 ## Drive the Mac from your iPhone
 

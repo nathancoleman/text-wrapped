@@ -3,7 +3,7 @@ import SwiftUI
 /// The story walks forward in time: where it started, one chapter per year (each styled after
 /// that year's iOS), then the all-time recap in today's style.
 enum StoryPage: Hashable {
-    case intro, firstMessage
+    case intro, firstMessage, firstPhoto
     case year(Int)
     case milestones, total, split, starter, reply, lovedMessages, clock, streak, funniest, words, signature, photos, emoji, reactions, love, summary
 
@@ -16,6 +16,7 @@ enum StoryPage: Hashable {
         switch self {
         case .intro: .electric
         case .firstMessage: .candy
+        case .firstPhoto: .ocean
         case .year(let y): [Palette.sunset, .ocean, .lime, .candy, .ember, .electric, .mint][abs(y) % 7]
         case .milestones: .midnight
         case .total: .sunset
@@ -39,6 +40,7 @@ enum StoryPage: Hashable {
     func era(in stats: WrappedStats) -> Era {
         switch self {
         case .intro, .firstMessage: Era.of(year: stats.firstYear)
+        case .firstPhoto: Era.of(year: stats.firstPhoto.map { Calendar.current.component(.year, from: $0.date) } ?? stats.firstYear)
         case .year(let y): Era.of(year: y)
         default: .glass
         }
@@ -51,6 +53,7 @@ extension WrappedStats {
     var pages: [StoryPage] {
         var pages: [StoryPage] = [.intro]
         if firstMessage.map({ !$0.text.isEmpty }) ?? false { pages.append(.firstMessage) }
+        if firstPhoto != nil { pages.append(.firstPhoto) }
         pages += chapters.filter { $0.messages >= 10 }.map { .year($0.year) }
         pages += StoryPage.recap.filter { page in
             switch page {
@@ -155,7 +158,7 @@ struct StoryView: View {
     }
 
     private func chromeLabel(_ page: StoryPage) -> String {
-        if case .year(let y) = page { return "\(y) · \(Era.iOSName(year: y))".uppercased() }
+        if case .year(let y) = page { return String(y) }
         return "TEXT WRAPPED"
     }
 

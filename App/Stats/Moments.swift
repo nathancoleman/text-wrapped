@@ -10,6 +10,9 @@ struct Moment: Identifiable, Sendable, Codable {
     /// Replies from the other side that reacted to it (laughs, "omg", "love you too"…).
     var replies: [ChatMessage]
     var score: Double
+    /// Nearby messages, shown faded so the moment makes sense. Optional so older wrap files still open.
+    var before: [ChatMessage]? = nil
+    var after: [ChatMessage]? = nil
 
     var id: String { message.guid.isEmpty ? "\(message.date.timeIntervalSince1970)" : message.guid }
     var reactionSymbols: String { Reaction.allCases.filter { (reactions[$0] ?? 0) > 0 }.map(\.symbol).joined(separator: " ") }
@@ -79,6 +82,21 @@ extension WrappedStats {
         var funny: [Moment] = []
         var photoCandidates: [PhotoMoment] = []
 
+        /// Up to `count` messages on each side, as long as each is within 10 minutes of its neighbor.
+        func context(_ i: Int, count: Int = 3) -> (before: [ChatMessage], after: [ChatMessage]) {
+            var before: [ChatMessage] = []
+            var j = i - 1
+            while j >= 0, before.count < count, content[j + 1].date.timeIntervalSince(content[j].date) <= 600 {
+                before.insert(content[j], at: 0); j -= 1
+            }
+            var after: [ChatMessage] = []
+            j = i + 1
+            while j < content.count, after.count < count, content[j].date.timeIntervalSince(content[j - 1].date) <= 600 {
+                after.append(content[j]); j += 1
+            }
+            return (before, after)
+        }
+
         for (i, m) in content.enumerated() {
             let r = m.guid.isEmpty ? [:] : reactionsByGUID[m.guid] ?? [:]
             let love = Double(r[.love] ?? 0), laugh = Double(r[.laugh] ?? 0)
@@ -117,12 +135,16 @@ extension WrappedStats {
                 + (heartfelt ? 1 : 0) + min(Double(m.text.count) / 60, 3)
             if m.text.count >= 20 || love + emphasis >= 2,
                love + emphasis + like > 0 || !warmReplies.isEmpty || (heartfelt && m.text.count >= 160) {
-                loved.append(Moment(message: m, sender: name(m), reactions: r, replies: Array(warmReplies.prefix(2)), score: lovedScore))
+                let ctx = context(i)
+                loved.append(Moment(message: m, sender: name(m), reactions: r, replies: Array(warmReplies.prefix(2)), score: lovedScore,
+                                    before: ctx.before, after: ctx.after))
             }
             let laughs = laugh * 2.5 + Double(laughReplies.count) * 1.5 + emphasis * 0.5
             let funnyScore = laughs + min(Double(m.text.count) / 80, 1.5)
             if laughs >= 2.5, !heartfelt, TextAnalysis.laughCount(text: m.text, words: words) == 0 {
-                funny.append(Moment(message: m, sender: name(m), reactions: r, replies: Array(laughReplies.prefix(2)), score: funnyScore))
+                let ctx = context(i)
+                funny.append(Moment(message: m, sender: name(m), reactions: r, replies: Array(laughReplies.prefix(2)), score: funnyScore,
+                                    before: ctx.before, after: ctx.after))
             }
         }
 
@@ -133,8 +155,11 @@ extension WrappedStats {
             let inYear: (Date) -> Bool = { cal.component(.year, from: $0) == y }
             if let best = (loved + funny).filter({ inYear($0.message.date) }).max(by: { $0.score < $1.score }) {
                 chapters[i].moment = best
-            } else if let longest = content.filter({ inYear($0.date) && $0.text.count >= 20 }).max(by: { $0.text.count < $1.text.count }) {
-                chapters[i].moment = Moment(message: longest, sender: name(longest), reactions: [:], replies: [], score: 0)
+            } else if let idx = content.indices.filter({ inYear(content[$0].date) && content[$0].text.count >= 20 })
+                        .max(by: { content[$0].text.count < content[$1].text.count }) {
+                let ctx = context(idx)
+                chapters[i].moment = Moment(message: content[idx], sender: name(content[idx]), reactions: [:], replies: [], score: 0,
+                                            before: ctx.before, after: ctx.after)
             }
             chapters[i].photoCandidates = photoCandidates.filter { inYear($0.date) }
                 .sorted { $0.score == $1.score ? $0.date < $1.date : $0.score > $1.score }
@@ -163,6 +188,13 @@ extension WrappedStats {
         var marks: [Milestone] = []
         if let first = content.first {
             marks.append(Milestone(date: first.date, title: "First text", detail: "\(name(first)) reached out", symbol: "bubble.left.fill"))
+        }
+        if let first = content.first(where: { !$0.text.isEmpty }), let idx = content.firstIndex(of: first) {
+            firstMessageAfter = context(idx).after
+        }
+        if let m = content.first(where: { !$0.photos.isEmpty }), let path = m.photos.first {
+            let r = m.guid.isEmpty ? [:] : reactionsByGUID[m.guid] ?? [:]
+            firstPhoto = PhotoMoment(path: path, date: m.date, sender: name(m), reactions: r, score: 0, caption: m.text.isEmpty ? nil : m.text)
         }
         if let firstPhoto = content.first(where: { !$0.photos.isEmpty }) {
             marks.append(Milestone(date: firstPhoto.date, title: "First photo", detail: "from \(name(firstPhoto))", symbol: "photo.fill"))
@@ -209,6 +241,12 @@ extension WrappedStats {
             }
             return nil
         }
+        if var first = firstPhoto, first.imageData == nil {
+            first.url = root.flatMap { root in
+                [root.appending(path: first.path), root.appending(path: first.path + ".jpg")].first { fm.fileExists(atPath: $0.path) }
+            }
+            firstPhoto = first.url == nil ? nil : first
+        }
         let found = Set(resolved.map(\.path))
         for i in chapters.indices { chapters[i].photoPath = chapters[i].photoCandidates.first(where: found.contains) }
         let keepForYears = Set(chapters.compactMap(\.photoPath))
@@ -221,6 +259,10 @@ extension WrappedStats {
             var p = photo
             if p.imageData == nil, let url = p.url { p.imageData = PhotoLoader.jpegData(url, maxPixel: maxPixel) }
             return p.imageData == nil ? nil : p
+        }
+        if var first = firstPhoto, first.imageData == nil, let url = first.url {
+            first.imageData = PhotoLoader.jpegData(url, maxPixel: maxPixel)
+            firstPhoto = first.imageData == nil ? nil : first
         }
     }
 }

@@ -58,6 +58,9 @@ struct WrappedStats: Identifiable, Sendable, Codable {
     var milestones: [Milestone] = []
     var firstLoveYou: Moment?
     var chapters: [YearChapter] = []
+    var firstPhoto: PhotoMoment?
+    /// Messages right after the first text, shown faded for context.
+    var firstMessageAfter: [ChatMessage]?
 
     var peakHour: Int { hours.indices.max { hours[$0] < hours[$1] } ?? 0 }
     var peakWeekday: Int { weekdays.indices.max { weekdays[$0] < weekdays[$1] } ?? 0 }

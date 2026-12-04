@@ -95,7 +95,7 @@ final class StatsTests: XCTestCase {
         XCTAssertGreaterThan(s.total, 1000)
         var withPhotos = s
         withPhotos.resolvePhotos(root: DemoThread.preparePhotos())
-        XCTAssertEqual(withPhotos.pages.filter { if case .year = $0 { false } else { true } }.count, StoryPage.recap.count + 2)
+        XCTAssertEqual(withPhotos.pages.filter { if case .year = $0 { false } else { true } }.count, StoryPage.recap.count + 3)
         // One chapter per year, 2011 through this year, each with a moment.
         let years = withPhotos.pages.compactMap { if case .year(let y) = $0 { y } else { nil } }
         XCTAssertEqual(years.first, 2011)
@@ -227,6 +227,9 @@ final class MomentsTests: XCTestCase {
         XCTAssertEqual(s.photos.first?.path, "ab/cd/IMG_1.HEIC")
         XCTAssertGreaterThan(s.photos.first?.score ?? 0, 0)
         XCTAssertEqual(s.firstLoveYou?.sender, "You")
+        XCTAssertEqual(s.funniest.first?.after?.map(\.text), ["HAHAHA", "I'm crying 😂"])
+        XCTAssertEqual(s.firstPhoto?.path, "ab/cd/IMG_1.HEIC")
+        XCTAssertEqual(s.firstMessageAfter?.map(\.text), ["hi!"])
         XCTAssertEqual(s.milestones.first?.title, "First text")
         XCTAssertTrue(Set(["First photo", "First “love you”", "Your biggest day"]).isSubset(of: Set(s.milestones.map(\.title))))
         XCTAssertEqual(s.milestones.map(\.date), s.milestones.map(\.date).sorted())
@@ -273,8 +276,25 @@ final class WrapArchiveTests: XCTestCase {
         XCTAssertEqual(back.milestones.map(\.title), s.milestones.map(\.title))
         XCTAssertEqual(back.photos.count, s.photos.count)
         XCTAssertNil(back.photos.first?.url)
+        XCTAssertNotNil(back.firstPhoto?.imageData, "the first photo travels with the wrap")
         XCTAssertNotNil(PhotoLoader.thumbnail(back.photos[0], maxPixel: 200))
         XCTAssertEqual(back.pages, s.pages)
         XCTAssertTrue(s.me.replyTimes.isEmpty, "reply times shouldn't be shipped in wraps")
+    }
+}
+
+final class ThreadSortTests: XCTestCase {
+    private func t(_ title: String, _ count: Int, first: Double, last: Double) -> RemoteThread {
+        RemoteThread(id: title, title: title, messageCount: count,
+                     firstDate: Date(timeIntervalSince1970: first), lastDate: Date(timeIntervalSince1970: last), isGroup: false)
+    }
+
+    func testSorts() {
+        let threads = [t("Bea", 50, first: 100, last: 900), t("al", 900, first: 500, last: 600), t("Cy", 10, first: 50, last: 1000)]
+        XCTAssertEqual(ThreadSort.messages.sorted(threads).map(\.title), ["al", "Bea", "Cy"])
+        XCTAssertEqual(ThreadSort.recent.sorted(threads).map(\.title), ["Cy", "Bea", "al"])
+        XCTAssertEqual(ThreadSort.longest.sorted(threads).map(\.title), ["Cy", "Bea", "al"])
+        XCTAssertEqual(ThreadSort.oldest.sorted(threads).map(\.title), ["Cy", "Bea", "al"])
+        XCTAssertEqual(ThreadSort.name.sorted(threads).map(\.title), ["al", "Bea", "Cy"])
     }
 }

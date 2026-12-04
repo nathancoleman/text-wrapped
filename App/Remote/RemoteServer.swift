@@ -21,8 +21,10 @@ final class RemoteServer {
     private static let secretKey = "pairing-secret"
 
     init() {
-        let saved = Keychain.get(Self.secretKey) ?? Remote.newSecret()
-        Keychain.set(saved, for: Self.secretKey)
+        // Only write a secret when none exists, so a launch never silently unpairs the iPhone.
+        let existing = Keychain.get(Self.secretKey)
+        let saved = existing ?? Remote.newSecret()
+        if existing == nil { Keychain.set(saved, for: Self.secretKey) }
         secret = saved
         macName = Host.current().localizedName ?? "Mac"
     }

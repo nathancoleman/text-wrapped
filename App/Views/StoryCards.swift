@@ -14,6 +14,7 @@ struct StoryCard: View {
         switch page {
         case .intro: IntroCard(stats: stats, palette: p)
         case .firstMessage: FirstMessageCard(stats: stats, palette: p)
+        case .firstPhoto: FirstPhotoCard(stats: stats, palette: p)
         case .milestones: MilestonesCard(stats: stats, palette: p)
         case .lovedMessages: LovedMessagesCard(stats: stats, palette: p)
         case .funniest: FunniestCard(stats: stats, palette: p)
@@ -55,7 +56,7 @@ private struct IntroCard: View {
                 .eraEmboss(era)
                 .reveal(0.15)
             Text(intro).font(era.text(22, bold: true)).opacity(0.9).eraEmboss(era).reveal(0.45)
-            Text("It started in \(String(stats.firstYear)), back in the \(Era.iOSName(year: stats.firstYear)) days.")
+            Text("It started in \(String(stats.firstYear)).")
                 .font(era.text(17)).foregroundStyle(era == .widget || era == .glass ? palette.ink.opacity(0.75) : era.secondaryInk)
                 .eraEmboss(era).reveal(0.8)
         }
@@ -79,9 +80,40 @@ private struct FirstMessageCard: View {
         CardScaffold(palette: palette, eyebrow: "Where it started", barTitle: stats.isGroup ? stats.title : stats.otherName) {
             if let first = stats.firstMessage {
                 Text(Format.longDate(first.date)).font(era.display(44)).minimumScaleFactor(0.6).lineLimit(2).eraEmboss(era).reveal(0.15)
-                MessageBubble(message: first, caption: stats.firstMessageSender + " · " + first.date.formatted(date: .omitted, time: .shortened), size: 19)
-                    .reveal(0.5)
+                VStack(spacing: 8) {
+                    MessageBubble(message: first, caption: stats.firstMessageSender + " · " + first.date.formatted(date: .omitted, time: .shortened), size: 19)
+                    ForEach(Array((stats.firstMessageAfter ?? []).prefix(3).enumerated()), id: \.offset) { _, m in
+                        ContextBubble(message: m)
+                    }
+                }
+                .reveal(0.5)
                 Text("The first text of \(stats.total.formatted()).").font(era.text(20, bold: true)).eraEmboss(era).reveal(0.9)
+            }
+        }
+    }
+}
+
+private struct FirstPhotoCard: View {
+    @Environment(\.era) private var era
+    let stats: WrappedStats
+    let palette: Palette
+
+    var body: some View {
+        if let photo = stats.firstPhoto {
+            CardScaffold(palette: palette, eyebrow: "First photo", barTitle: "Photos") {
+                Text(Format.longDate(photo.date)).font(era.display(40)).minimumScaleFactor(0.6).lineLimit(2).eraEmboss(era).reveal(0.1)
+                EraPhoto(photo: photo, side: 270)
+                    .frame(maxWidth: .infinity, alignment: photo.sender == "You" ? .trailing : .leading)
+                    .reveal(0.35)
+                HStack(spacing: 8) {
+                    Text("from \(photo.sender)").font(era.text(17, bold: true))
+                    if !photo.reactionSymbols.isEmpty { Text(photo.reactionSymbols) }
+                }
+                .eraEmboss(era)
+                .reveal(0.6)
+                if let caption = photo.caption {
+                    Text("“\(caption)”").font(era.text(16)).lineLimit(2).opacity(0.8).eraEmboss(era).reveal(0.8)
+                }
             }
         }
     }
@@ -97,7 +129,7 @@ private struct YearCard: View {
     var body: some View {
         if let chapter = stats.chapters.first(where: { $0.year == year }) {
             let photo = chapter.photoPath.flatMap { path in stats.photos.first { $0.path == path } }
-            CardScaffold(palette: palette, eyebrow: Era.iOSName(year: year), barTitle: String(year)) {
+            CardScaffold(palette: palette, eyebrow: chapterLabel(chapter), barTitle: String(year)) {
                 HStack(alignment: .firstTextBaseline) {
                     Text(String(year)).font(era.display(era == .flat ? 84 : 72)).eraEmboss(era)
                     Spacer()
@@ -115,9 +147,8 @@ private struct YearCard: View {
                 .reveal(0.3)
 
                 if let moment = chapter.moment {
-                    MessageBubble(message: moment.message,
-                                  caption: "\(moment.sender) · \(moment.message.date.formatted(.dateTime.month(.wide).day()))",
-                                  reactions: moment.reactionSymbols, lineLimit: photo == nil ? 6 : 3, size: 17)
+                    ConversationSnippet(moment: moment, caption: "\(moment.sender) · \(moment.message.date.formatted(.dateTime.month(.wide).day()))",
+                                 contextCount: photo == nil ? 2 : 1, lineLimit: photo == nil ? 5 : 3, size: 17)
                         .padding(.top, 8)
                         .reveal(0.6)
                 }
@@ -132,6 +163,13 @@ private struct YearCard: View {
     }
 
     private func moment(isFromMe: Bool?) -> Bool { isFromMe ?? false }
+
+    private func chapterLabel(_ chapter: YearChapter) -> String {
+        guard let index = stats.chapters.firstIndex(where: { $0.year == chapter.year }) else { return "This year" }
+        if index == 0 { return "Where it began" }
+        if index == stats.chapters.count - 1 { return "This year" }
+        return "Year \(index + 1)"
+    }
 }
 
 private struct YearStat: View {
@@ -155,9 +193,9 @@ private struct YearStat: View {
 private struct EraPhoto: View {
     @Environment(\.era) private var era
     let photo: PhotoMoment
+    var side: CGFloat = 190
 
     var body: some View {
-        let side: CGFloat = 190
         switch era {
         case .classic:
             PhotoView(photo: photo, maxPixel: 700)

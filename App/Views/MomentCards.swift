@@ -79,6 +79,40 @@ struct MessageBubble: View {
     }
 }
 
+/// A nearby message shown faded so the highlighted one makes sense.
+struct ContextBubble: View {
+    let message: ChatMessage
+
+    var body: some View {
+        let shown = ChatMessage(guid: message.guid, date: message.date, isFromMe: message.isFromMe, sender: message.sender,
+                                text: message.text.isEmpty ? "📷 Photo" : message.text, reaction: nil, hasAttachment: message.hasAttachment)
+        MessageBubble(message: shown, lineLimit: 2, size: 15)
+            .opacity(0.42)
+            .scaleEffect(0.96, anchor: message.isFromMe ? .trailing : .leading)
+    }
+}
+
+/// A highlighted message with a little of the conversation around it.
+struct ConversationSnippet: View {
+    let moment: Moment
+    var caption: String?
+    var contextCount = 2
+    var beforeCount: Int?
+    var lineLimit = 6
+    var size: CGFloat = 18
+
+    var body: some View {
+        VStack(spacing: 6) {
+            ForEach(Array((moment.before ?? []).suffix(beforeCount ?? contextCount).enumerated()), id: \.offset) { _, m in ContextBubble(message: m) }
+            MessageBubble(message: moment.message, caption: caption, reactions: moment.reactionSymbols, lineLimit: lineLimit, size: size)
+                .fixedSize(horizontal: false, vertical: true)
+                .layoutPriority(1)
+                .padding(.top, moment.reactionSymbols.isEmpty ? 0 : 8)
+            ForEach(Array((moment.after ?? moment.replies).prefix(contextCount).enumerated()), id: \.offset) { _, m in ContextBubble(message: m) }
+        }
+    }
+}
+
 /// Loads a photo moment off the main thread, from embedded data or a local file.
 /// When rendering a card to an image it loads synchronously so the photo is in the picture.
 struct PhotoView: View {
@@ -131,6 +165,12 @@ struct MilestonesCard: View {
                         }
                         .padding(.bottom, 16)
                         .padding(.top, 5)
+                        if mark.symbol == "photo.fill", let photo = stats.firstPhoto {
+                            Spacer()
+                            PhotoView(photo: photo, maxPixel: 300)
+                                .frame(width: 46, height: 46)
+                                .clipShape(.rect(cornerRadius: 10))
+                        }
                     }
                     .fixedSize(horizontal: false, vertical: true)
                     .reveal(0.3 + Double(i) * 0.12)
@@ -148,14 +188,11 @@ struct LovedMessagesCard: View {
         CardScaffold(palette: palette, eyebrow: "Messages that landed") {
             Text(stats.mostLoved.count == 1 ? "The text that landed." : "The texts that landed.")
                 .font(.display(38)).minimumScaleFactor(0.6).reveal(0.1)
-            VStack(spacing: 22) {
+            VStack(spacing: 18) {
                 ForEach(Array(stats.mostLoved.enumerated()), id: \.element.id) { i, moment in
-                    MessageBubble(
-                        message: moment.message,
-                        caption: "\(moment.sender) · \(Format.shortDate(moment.message.date))",
-                        reactions: moment.reactionSymbols,
-                        lineLimit: stats.mostLoved.count > 2 ? 4 : 6,
-                        size: 17)
+                    ConversationSnippet(moment: moment, caption: "\(moment.sender) · \(Format.shortDate(moment.message.date))",
+                                 contextCount: stats.mostLoved.count > 2 ? 1 : 2, beforeCount: stats.mostLoved.count > 2 ? 0 : 1,
+                                 lineLimit: stats.mostLoved.count > 2 ? 3 : 5, size: 16)
                     .reveal(0.35 + Double(i) * 0.25)
                 }
             }
@@ -173,13 +210,8 @@ struct FunniestCard: View {
             if let top = stats.funniest.max(by: { $0.score < $1.score }) {
                 Text(top.message.isFromMe ? "You had them crying." : "\(top.sender) had you crying.")
                     .font(.display(38)).minimumScaleFactor(0.6).reveal(0.1)
-                VStack(spacing: 12) {
-                    MessageBubble(message: top.message, caption: Format.longDate(top.message.date), reactions: top.reactionSymbols, size: 19)
-                        .reveal(0.4)
-                    ForEach(Array(top.replies.enumerated()), id: \.offset) { i, reply in
-                        MessageBubble(message: reply).reveal(0.9 + Double(i) * 0.3)
-                    }
-                }
+                ConversationSnippet(moment: top, caption: Format.longDate(top.message.date), contextCount: 2, size: 19)
+                    .reveal(0.4)
                 .padding(.top, 8)
                 if let runnerUp = stats.funniest.filter({ $0.id != top.id }).max(by: { $0.score < $1.score }) {
                     Text("Runner-up: “\(runnerUp.message.text)”")
