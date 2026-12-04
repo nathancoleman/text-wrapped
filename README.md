@@ -1,0 +1,62 @@
+# Text Wrapped
+
+A Wrapped-style recap of your entire Messages thread with one person (or group chat), on iPhone.
+
+![Text Wrapped screenshots](docs/screenshots.jpg)
+
+Pick a thread and tap through a story of it:
+
+- Where it started: the date and the first text
+- Total messages, and who sends more
+- Who reaches out first, and who replies faster
+- Your biggest day and busiest month
+- When you text: peak hour, favorite weekday, after-midnight texts
+- Longest daily streak and longest quiet spell
+- Top words, each person's signature words, top emoji
+- Laughs, tapbacks, and "love you"s
+- Year by year
+- A summary card you can share as an image
+
+## Privacy
+
+Everything runs on your phone. No accounts, no servers, no analytics, no network requests. Contacts are read only to turn phone numbers into names. The imported database is stored in the app's sandbox, excluded from backups, and can be deleted from the thread list menu.
+
+## Getting your messages into the app
+
+iOS doesn't let apps read Messages, so Text Wrapped reads a copy of the Messages database.
+
+**From a Mac** with Messages in iCloud turned on:
+
+1. Give your terminal app Full Disk Access (System Settings → Privacy & Security → Full Disk Access).
+2. Run `./scripts/export-messages.sh`. It saves a consistent copy of `~/Library/Messages/chat.db` to iCloud Drive.
+3. In Text Wrapped, tap **Import Messages database** and pick `chat.db`.
+
+**From an iPhone backup:** an unencrypted Finder backup contains the same database as `sms.db` (file `3d/3d0d7e5fb2ce288813306e4d4636395e047a3d28` in the backup folder). Rename it to `sms.db`, move it to iCloud Drive, and import it.
+
+Want to look first? Tap **Try a demo thread**.
+
+## Building
+
+Requires Xcode 26+ and [XcodeGen](https://github.com/yonaskolb/XcodeGen).
+
+```bash
+xcodegen generate
+open TextWrapped.xcodeproj
+```
+
+Set your own team in `project.yml` (`DEVELOPMENT_TEAM`) and change the bundle ID to run on a device. Run the tests with:
+
+```bash
+xcodebuild test -project TextWrapped.xcodeproj -scheme TextWrapped -destination 'platform=iOS Simulator,name=iPhone 17 Pro'
+```
+
+## How it works
+
+- `MessagesDatabase` opens the file read-only (`immutable=1`, so WAL-mode copies work without their `-wal`/`-shm` files), lists chats, and merges iMessage and SMS threads with the same person.
+- Newer macOS versions often leave `message.text` empty and store the text in `attributedBody`, a typedstream-archived `NSAttributedString`. `AttributedBodyDecoder` pulls the string out.
+- `WrappedStats` computes everything in one pass over the thread.
+- Launch with `-demoPage N` to open page N of the demo directly (handy for screenshots).
+
+## License
+
+MIT

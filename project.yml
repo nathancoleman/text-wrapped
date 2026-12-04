@@ -1,0 +1,65 @@
+name: TextWrapped
+options:
+  bundleIdPrefix: dev.nathancoleman
+  deploymentTarget:
+    iOS: "18.0"
+  createIntermediateGroups: true
+
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    DEVELOPMENT_TEAM: J3GLV5WWSZ
+    MARKETING_VERSION: "1.0"
+    CURRENT_PROJECT_VERSION: "1"
+
+targets:
+  TextWrapped:
+    type: application
+    platform: iOS
+    sources:
+      - App
+    dependencies:
+      - sdk: libsqlite3.tbd
+    info:
+      path: App/Info.plist
+      properties:
+        CFBundleDisplayName: Text Wrapped
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        UILaunchScreen:
+          UIColorName: LaunchBackground
+        UIApplicationSupportsIndirectInputEvents: true
+        UIUserInterfaceStyle: Dark
+        UISupportedInterfaceOrientations:
+          - UIInterfaceOrientationPortrait
+        ITSAppUsesNonExemptEncryption: false
+        NSContactsUsageDescription: Text Wrapped matches phone numbers and emails in your Messages database to names. Contacts never leave your phone.
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: dev.nathancoleman.TextWrapped
+        TARGETED_DEVICE_FAMILY: "1"
+        CODE_SIGN_STYLE: Automatic
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
+
+  TextWrappedTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources:
+      - Tests
+    dependencies:
+      - target: TextWrapped
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: dev.nathancoleman.TextWrappedTests
+        CODE_SIGN_STYLE: Automatic
+        GENERATE_INFOPLIST_FILE: true
+
+schemes:
+  TextWrapped:
+    build:
+      targets:
+        TextWrapped: all
+    test:
+      targets:
+        - TextWrappedTests

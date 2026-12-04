@@ -1,0 +1,161 @@
+import XCTest
+@testable import TextWrapped
+
+final class AttributedBodyDecoderTests: XCTestCase {
+    private func archive(_ text: String) -> Data {
+        var bytes = Array("\u{04}\u{0B}streamtyped".utf8) + [0x81, 0xE8, 0x03, 0x84, 0x01, 0x40, 0x84, 0x84, 0x84]
+        bytes += [0x12] + Array("NSAttributedString".utf8) + [0x00, 0x84, 0x84, 0x08] + Array("NSObject".utf8) + [0x00, 0x85, 0x92, 0x84, 0x84, 0x84, 0x08]
+        bytes += Array("NSString".utf8) + [0x01, 0x94, 0x84, 0x01, 0x2B]
+        let utf8 = Array(text.utf8)
+        if utf8.count < 0x80 {
+            bytes += [UInt8(utf8.count)]
+        } else {
+            bytes += [0x81, UInt8(utf8.count & 0xFF), UInt8(utf8.count >> 8)]
+        }
+        return Data(bytes + utf8 + [0x86, 0x84, 0x02, 0x69, 0x49])
+    }
+
+    func testShortString() {
+        XCTAssertEqual(AttributedBodyDecoder.text(from: archive("hello 👋")), "hello 👋")
+    }
+
+    func testLongString() {
+        let long = String(repeating: "abcdefghij", count: 40)
+        XCTAssertEqual(AttributedBodyDecoder.text(from: archive(long)), long)
+    }
+
+    func testGarbage() {
+        XCTAssertNil(AttributedBodyDecoder.text(from: Data([1, 2, 3])))
+    }
+}
+
+final class HandleTests: XCTestCase {
+    func testNormalize() {
+        XCTAssertEqual(Handle.normalize("+1 (555) 123-4567"), "5551234567")
+        XCTAssertEqual(Handle.normalize("Someone@Example.com"), "someone@example.com")
+        XCTAssertEqual(Handle.display("5551234567"), "(555) 123-4567")
+    }
+
+    func testAppleTime() {
+        XCTAssertEqual(MessagesDatabase.date(fromAppleTime: 0), Date(timeIntervalSinceReferenceDate: 0))
+        XCTAssertEqual(MessagesDatabase.date(fromAppleTime: 700_000_000_000_000_000).timeIntervalSinceReferenceDate, 700_000_000, accuracy: 1)
+        XCTAssertEqual(MessagesDatabase.date(fromAppleTime: 700_000_000).timeIntervalSinceReferenceDate, 700_000_000)
+    }
+}
+
+final class StatsTests: XCTestCase {
+    private var cal: Calendar {
+        var c = Calendar(identifier: .gregorian)
+        c.timeZone = TimeZone(identifier: "UTC")!
+        return c
+    }
+
+    private func msg(_ day: Int, _ hour: Int, _ minute: Int = 0, me: Bool, _ text: String, reaction: Reaction? = nil) -> ChatMessage {
+        let date = cal.date(from: DateComponents(year: 2024, month: 1, day: day, hour: hour, minute: minute))!
+        return ChatMessage(date: date, isFromMe: me, sender: me ? "" : "5551234567", text: text, reaction: reaction, hasAttachment: false)
+    }
+
+    func testCoreStats() {
+        let messages = [
+            msg(1, 9, me: true, "good morning pizza tonight? 🍕"),
+            msg(1, 9, 5, me: false, "hahaha yes pizza 😂"),
+            msg(1, 9, 6, me: false, "", reaction: .love),
+            msg(2, 22, me: false, "love you"),
+            msg(2, 22, 1, me: true, "love you too"),
+            msg(3, 1, me: true, "pizza again"),
+            msg(6, 12, me: false, "hey"),
+        ]
+        let s = WrappedStats.compute(messages: messages, title: "Alex", otherName: "Alex", isGroup: false, nameFor: { _ in "Alex" }, calendar: cal)
+
+        XCTAssertEqual(s.total, 6)
+        XCTAssertEqual(s.me.messages, 3)
+        XCTAssertEqual(s.them.messages, 3)
+        XCTAssertEqual(s.them.reactions[.love], 1)
+        XCTAssertEqual(s.longestStreak?.days, 3)
+        XCTAssertEqual(s.spanDays, 6)
+        XCTAssertEqual(s.activeDays, 4)
+        XCTAssertEqual(s.topWords.first?.label, "pizza")
+        XCTAssertEqual(s.me.loveYous, 1)
+        XCTAssertEqual(s.them.loveYous, 1)
+        XCTAssertEqual(s.them.laughs, 2)
+        XCTAssertEqual(s.me.lateNight, 1)
+        XCTAssertEqual(s.them.medianReply, 300)
+        XCTAssertEqual(s.me.starters + s.them.starters, 3)
+        XCTAssertEqual(Set(s.topEmojis.map(\.label)), ["🍕", "😂"])
+        XCTAssertEqual(s.firstMessageSender, "You")
+    }
+
+    func testFallbackReactionText() {
+        XCTAssertEqual(Reaction.fromFallbackText("Loved “see you soon”"), .love)
+        XCTAssertNil(Reaction.fromFallbackText("Loved it"))
+    }
+
+    func testDemoThreadProducesEveryPage() {
+        let s = WrappedStats.compute(messages: DemoThread.messages(), title: "Alex", otherName: "Alex", isGroup: false, nameFor: { _ in "Alex" })
+        XCTAssertGreaterThan(s.total, 1000)
+        XCTAssertEqual(s.pages.count, StoryPage.allCases.count)
+    }
+}
+
+import SQLite3
+
+final class MessagesDatabaseTests: XCTestCase {
+    func testReadsChatDBSchema() throws {
+        let url = FileManager.default.temporaryDirectory.appending(path: "fixture-\(UUID().uuidString).db")
+        defer { try? FileManager.default.removeItem(at: url) }
+        var db: OpaquePointer?
+        XCTAssertEqual(sqlite3_open(url.path, &db), SQLITE_OK)
+        let ns: Int64 = 1_000_000_000
+        let sql = """
+            PRAGMA journal_mode=WAL;
+            CREATE TABLE handle (ROWID INTEGER PRIMARY KEY, id TEXT);
+            CREATE TABLE chat (ROWID INTEGER PRIMARY KEY, chat_identifier TEXT, display_name TEXT, style INTEGER);
+            CREATE TABLE chat_handle_join (chat_id INTEGER, handle_id INTEGER);
+            CREATE TABLE chat_message_join (chat_id INTEGER, message_id INTEGER);
+            CREATE TABLE message (ROWID INTEGER PRIMARY KEY, text TEXT, attributedBody BLOB, handle_id INTEGER, is_from_me INTEGER,
+                date INTEGER, associated_message_type INTEGER, cache_has_attachments INTEGER, item_type INTEGER);
+            INSERT INTO handle VALUES (1, '+15551234567'), (2, '5551234567'), (3, 'pal@example.com');
+            INSERT INTO chat VALUES (1, '+15551234567', '', 45), (2, '5551234567', '', 45), (3, 'chat99', 'Crew', 43);
+            INSERT INTO chat_handle_join VALUES (1, 1), (2, 2), (3, 1), (3, 3);
+            INSERT INTO message VALUES
+                (1, 'hi', NULL, 1, 0, \(700_000_000 * ns), 0, 0, 0),
+                (2, NULL, X'\(hex(attributed: "from body"))', 0, 1, \(700_000_100 * ns), 0, 0, 0),
+                (3, '', NULL, 0, 1, \(700_000_200 * ns), 2000, 0, 0),
+                (4, '', NULL, 0, 1, \(700_000_300 * ns), 3000, 0, 0),
+                (5, NULL, NULL, 1, 0, \(700_000_400 * ns), 0, 0, 1),
+                (6, 'sms hello', NULL, 2, 0, \(700_000_500 * ns), 0, 0, 0),
+                (7, 'group msg', NULL, 3, 0, \(700_000_600 * ns), 0, 0, 0);
+            INSERT INTO chat_message_join VALUES (1,1),(1,2),(1,3),(1,4),(1,5),(2,6),(3,7);
+            """
+        XCTAssertEqual(sqlite3_exec(db, sql, nil, nil, nil), SQLITE_OK, String(cString: sqlite3_errmsg(db)))
+        sqlite3_close(db)
+
+        let database = try MessagesDatabase(url: url)
+        let conversations = try database.conversations()
+        XCTAssertEqual(conversations.count, 2)
+        let person = try XCTUnwrap(conversations.first { !$0.isGroup })
+        XCTAssertEqual(person.handles, ["5551234567"])
+        XCTAssertEqual(Set(person.chatIDs), [1, 2])
+
+        let messages = try database.messages(in: person)
+        XCTAssertEqual(messages.map(\.text), ["hi", "from body", "", "sms hello"])
+        XCTAssertEqual(messages[2].reaction, .love)
+        XCTAssertTrue(messages[1].isFromMe)
+        XCTAssertEqual(messages[0].sender, "5551234567")
+    }
+
+    func testRejectsOtherDatabases() throws {
+        let url = FileManager.default.temporaryDirectory.appending(path: "other-\(UUID().uuidString).db")
+        defer { try? FileManager.default.removeItem(at: url) }
+        var db: OpaquePointer?
+        sqlite3_open(url.path, &db)
+        sqlite3_exec(db, "CREATE TABLE foo (x INTEGER)", nil, nil, nil)
+        sqlite3_close(db)
+        XCTAssertThrowsError(try MessagesDatabase(url: url))
+    }
+
+    private func hex(attributed text: String) -> String {
+        let bytes = Array("streamtyped".utf8) + [0x84, 0x84, 0x08] + Array("NSString".utf8) + [0x01, 0x94, 0x84, 0x01, 0x2B, UInt8(text.utf8.count)] + Array(text.utf8) + [0x86]
+        return bytes.map { String(format: "%02X", $0) }.joined()
+    }
+}

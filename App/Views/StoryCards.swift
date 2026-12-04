@@ -1,0 +1,581 @@
+import Charts
+import SwiftUI
+
+struct StoryCard: View {
+    let page: StoryPage
+    let stats: WrappedStats
+
+    var body: some View {
+        let p = page.palette
+        switch page {
+        case .intro: IntroCard(stats: stats, palette: p)
+        case .firstMessage: FirstMessageCard(stats: stats, palette: p)
+        case .total: TotalCard(stats: stats, palette: p)
+        case .split: SplitCard(stats: stats, palette: p)
+        case .starter: StarterCard(stats: stats, palette: p)
+        case .reply: ReplyCard(stats: stats, palette: p)
+        case .biggestDay: BiggestDayCard(stats: stats, palette: p)
+        case .clock: ClockCard(stats: stats, palette: p)
+        case .streak: StreakCard(stats: stats, palette: p)
+        case .words: WordsCard(stats: stats, palette: p)
+        case .signature: SignatureCard(stats: stats, palette: p)
+        case .emoji: EmojiCard(stats: stats, palette: p)
+        case .reactions: ReactionsCard(stats: stats, palette: p)
+        case .love: LoveCard(stats: stats, palette: p)
+        case .years: YearsCard(stats: stats, palette: p)
+        case .summary: SummaryCard(stats: stats, palette: p)
+        }
+    }
+}
+
+private extension WrappedStats {
+    var themLabel: String { isGroup ? "Everyone else" : otherName }
+}
+
+// MARK: - Cards
+
+private struct IntroCard: View {
+    let stats: WrappedStats
+    let palette: Palette
+
+    var body: some View {
+        CardScaffold(palette: palette, eyebrow: "Your thread, wrapped") {
+            Text(stats.isGroup ? stats.title : "You &\n\(stats.otherName)")
+                .font(.display(stats.isGroup ? 52 : 68))
+                .lineLimit(3)
+                .minimumScaleFactor(0.5)
+                .reveal(0.15)
+            Text(intro).font(.label(22, .semibold)).opacity(0.9).reveal(0.45)
+        }
+    }
+
+    private var intro: String {
+        if stats.years >= 1 {
+            let years = stats.years.rounded(.down) == stats.years.rounded() ? "\(Int(stats.years))" : String(format: "%.1f", stats.years)
+            return "\(years) years of texts. Let's look back."
+        }
+        return "\(stats.spanDays) days of texts. Let's look back."
+    }
+}
+
+private struct FirstMessageCard: View {
+    let stats: WrappedStats
+    let palette: Palette
+
+    var body: some View {
+        CardScaffold(palette: palette, eyebrow: "Where it started") {
+            if let first = stats.firstMessage {
+                Text(Format.longDate(first.date)).font(.display(44)).minimumScaleFactor(0.6).lineLimit(2).reveal(0.15)
+                VStack(alignment: first.isFromMe ? .trailing : .leading, spacing: 6) {
+                    Text(first.text)
+                        .font(.system(size: 19, weight: .regular))
+                        .lineLimit(6)
+                        .padding(.horizontal, 16)
+                        .padding(.vertical, 11)
+                        .foregroundStyle(first.isFromMe ? .white : .black)
+                        .background(first.isFromMe ? Color(hex: 0x0A84FF) : Color(hex: 0xE9E9EB), in: .rect(cornerRadius: 20))
+                    Text(stats.firstMessageSender + " · " + first.date.formatted(date: .omitted, time: .shortened))
+                        .font(.label(13, .semibold)).opacity(0.7)
+                }
+                .frame(maxWidth: .infinity, alignment: first.isFromMe ? .trailing : .leading)
+                .reveal(0.5)
+                Text("The first text of \(stats.total.formatted()).").font(.label(20, .semibold)).reveal(0.9)
+            }
+        }
+    }
+}
+
+private struct TotalCard: View {
+    let stats: WrappedStats
+    let palette: Palette
+
+    var body: some View {
+        CardScaffold(palette: palette, eyebrow: "Messages sent") {
+            CountUp(value: stats.total).font(.display(84)).minimumScaleFactor(0.4).lineLimit(1).reveal(0.1)
+            Text("messages, back and forth").font(.label(24, .bold)).reveal(0.3)
+            VStack(alignment: .leading, spacing: 8) {
+                Text("About \(Int(stats.perDay.rounded()).formatted()) a day, every day.")
+                Text("You talked on \(stats.activeDays.formatted()) different days.")
+            }
+            .font(.label(19, .semibold))
+            .opacity(0.85)
+            .reveal(1.2)
+        }
+    }
+}
+
+private struct SplitCard: View {
+    let stats: WrappedStats
+    let palette: Palette
+
+    var body: some View {
+        CardScaffold(palette: palette, eyebrow: "Who talks more") {
+            Text(headline).font(.display(42)).minimumScaleFactor(0.6).reveal(0.1)
+            if stats.isGroup {
+                VStack(spacing: 12) {
+                    ForEach(Array(stats.leaderboard.prefix(6).enumerated()), id: \.element.id) { i, row in
+                        BarRow(label: row.label, count: row.count, max: stats.leaderboard.first?.count ?? 1, ink: palette.ink)
+                            .reveal(0.35 + Double(i) * 0.1)
+                    }
+                }
+            } else {
+                VStack(spacing: 16) {
+                    BarRow(label: "You", count: stats.me.messages, max: max(stats.me.messages, stats.them.messages), ink: palette.ink).reveal(0.4)
+                    BarRow(label: stats.otherName, count: stats.them.messages, max: max(stats.me.messages, stats.them.messages), ink: palette.ink).reveal(0.55)
+                }
+                Text("You send \(Format.percent(stats.me.messages, of: stats.total))% of the messages.")
+                    .font(.label(19, .semibold)).opacity(0.85).reveal(1.0)
+            }
+        }
+    }
+
+    private var headline: String {
+        if stats.isGroup {
+            guard let top = stats.leaderboard.first else { return "" }
+            return top.label == "You" ? "You run this chat." : "\(top.label) runs this chat."
+        }
+        let share = Format.percent(stats.me.messages, of: stats.total)
+        if (46...54).contains(share) { return "Perfectly balanced." }
+        return share > 50 ? "You carry this thread." : "\(stats.otherName) carries this thread."
+    }
+}
+
+private struct BarRow: View {
+    let label: String
+    let count: Int
+    let max: Int
+    let ink: Color
+    @State private var grown = false
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            HStack {
+                Text(label).font(.label(17, .heavy)).lineLimit(1)
+                Spacer()
+                Text(count.formatted()).font(.label(17, .bold)).monospacedDigit()
+            }
+            GeometryReader { geo in
+                Capsule().fill(ink.opacity(0.18))
+                    .overlay(alignment: .leading) {
+                        Capsule().fill(ink)
+                            .frame(width: grown ? Swift.max(10, geo.size.width * CGFloat(count) / CGFloat(Swift.max(max, 1))) : 10)
+                    }
+            }
+            .frame(height: 16)
+        }
+        .onAppear { withAnimation(.spring(response: 1.1, dampingFraction: 0.8).delay(0.5)) { grown = true } }
+    }
+}
+
+private struct StarterCard: View {
+    let stats: WrappedStats
+    let palette: Palette
+
+    var body: some View {
+        let total = stats.me.starters + stats.them.starters
+        let mine = Format.percent(stats.me.starters, of: total)
+        CardScaffold(palette: palette, eyebrow: "Who texts first") {
+            Text(mine >= 50 ? "You reach out first" : "\(stats.otherName) reaches out first").font(.display(42)).minimumScaleFactor(0.6).reveal(0.1)
+            HStack(alignment: .firstTextBaseline, spacing: 4) {
+                CountUp(value: max(mine, 100 - mine), delay: 0.4)
+                Text("%")
+            }
+            .font(.display(110))
+            .reveal(0.3)
+            Text("of the time, after a quiet stretch of 6+ hours. That's \(total.formatted()) conversations started.")
+                .font(.label(19, .semibold)).opacity(0.85).reveal(1.0)
+        }
+    }
+}
+
+private struct ReplyCard: View {
+    let stats: WrappedStats
+    let palette: Palette
+
+    var body: some View {
+        CardScaffold(palette: palette, eyebrow: "Reply speed") {
+            Text(headline).font(.display(42)).minimumScaleFactor(0.6).reveal(0.1)
+            HStack(spacing: 14) {
+                SpeedTile(label: "You", value: stats.me.medianReply, ink: palette.ink).reveal(0.4)
+                SpeedTile(label: stats.otherName, value: stats.them.medianReply, ink: palette.ink).reveal(0.55)
+            }
+            Text("Typical time to reply, not counting overnight gaps.").font(.label(16, .semibold)).opacity(0.75).reveal(1.0)
+        }
+    }
+
+    private var headline: String {
+        guard let a = stats.me.medianReply, let b = stats.them.medianReply else { return "Always on." }
+        if abs(a - b) < 15 { return "You're both lightning." }
+        return a < b ? "You reply faster." : "\(stats.otherName) replies faster."
+    }
+}
+
+private struct SpeedTile: View {
+    let label: String
+    let value: TimeInterval?
+    let ink: Color
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text(label).font(.label(15, .heavy)).lineLimit(1).opacity(0.8)
+            Text(value.map(Format.duration) ?? "—").font(.display(36)).minimumScaleFactor(0.5).lineLimit(1)
+        }
+        .padding(18)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(ink.opacity(0.14), in: .rect(cornerRadius: 22))
+    }
+}
+
+private struct BiggestDayCard: View {
+    let stats: WrappedStats
+    let palette: Palette
+
+    var body: some View {
+        CardScaffold(palette: palette, eyebrow: "Your biggest day") {
+            if let day = stats.busiestDay {
+                Text(Format.longDate(day.date)).font(.display(44)).minimumScaleFactor(0.6).lineLimit(2).reveal(0.1)
+                CountUp(value: day.count, delay: 0.5).font(.display(96)).reveal(0.35)
+                Text("messages in one day. Whatever happened, you had a lot to say.")
+                    .font(.label(19, .semibold)).opacity(0.85).reveal(1.1)
+            }
+            if let month = stats.busiestMonth {
+                Text("Busiest month: \(Format.monthYear(month.date)), with \(month.count.formatted()).")
+                    .font(.label(17, .bold)).opacity(0.75).reveal(1.4)
+            }
+        }
+    }
+}
+
+private struct ClockCard: View {
+    let stats: WrappedStats
+    let palette: Palette
+    @State private var grown = false
+
+    var body: some View {
+        let peak = stats.peakHour
+        let lateNight = stats.me.lateNight + stats.them.lateNight
+        CardScaffold(palette: palette, eyebrow: "When you text") {
+            Text(peak >= 21 || peak < 4 ? "Night owls." : peak < 11 ? "Early birds." : "Peak hour: \(Format.hour(peak)).")
+                .font(.display(46)).reveal(0.1)
+            Chart(Array(stats.hours.enumerated()), id: \.offset) { item in
+                BarMark(x: .value("Hour", item.offset), y: .value("Messages", grown ? item.element : 0))
+                    .foregroundStyle(item.offset == peak ? palette.ink : palette.ink.opacity(0.4))
+                    .cornerRadius(3)
+            }
+            .chartXAxis {
+                AxisMarks(values: [0, 6, 12, 18, 23]) { value in
+                    AxisValueLabel {
+                        if let h = value.as(Int.self) { Text(Format.shortHour(h)).font(.label(12, .bold)).foregroundStyle(palette.ink.opacity(0.8)) }
+                    }
+                }
+            }
+            .chartYAxis(.hidden)
+            .chartYScale(domain: 0...(stats.hours.max() ?? 1))
+            .frame(height: 190)
+            .reveal(0.3)
+            VStack(alignment: .leading, spacing: 8) {
+                Text("Favorite day: \(Format.weekdays[stats.peakWeekday])s.")
+                if lateNight > 0 { Text("\(lateNight.formatted()) texts between midnight and 4 AM.") }
+            }
+            .font(.label(19, .semibold)).opacity(0.85).reveal(1.0)
+        }
+        .onAppear { withAnimation(.spring(response: 1.2, dampingFraction: 0.85).delay(0.5)) { grown = true } }
+    }
+}
+
+private struct StreakCard: View {
+    let stats: WrappedStats
+    let palette: Palette
+
+    var body: some View {
+        CardScaffold(palette: palette, eyebrow: "Longest streak") {
+            if let streak = stats.longestStreak {
+                HStack(alignment: .firstTextBaseline, spacing: 10) {
+                    CountUp(value: streak.days, delay: 0.3).font(.display(110))
+                    Text("days").font(.display(36))
+                }
+                .reveal(0.1)
+                Text("in a row without missing one, starting \(Format.shortDate(streak.start)).")
+                    .font(.label(20, .semibold)).reveal(0.6)
+            }
+            if stats.silenceDays >= 2, let silence = stats.longestSilence {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text("Longest quiet spell").font(.label(14, .heavy)).tracking(1).opacity(0.7)
+                    Text("\(stats.silenceDays) days, until \(Format.shortDate(silence.to)).").font(.label(19, .bold))
+                }
+                .padding(18)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(palette.ink.opacity(0.12), in: .rect(cornerRadius: 22))
+                .reveal(1.1)
+            }
+        }
+    }
+}
+
+private struct WordsCard: View {
+    let stats: WrappedStats
+    let palette: Palette
+
+    var body: some View {
+        CardScaffold(palette: palette, eyebrow: "Your top words") {
+            VStack(alignment: .leading, spacing: 4) {
+                ForEach(Array(stats.topWords.prefix(6).enumerated()), id: \.element.id) { i, word in
+                    HStack(alignment: .firstTextBaseline) {
+                        Text("\(i + 1)").font(.label(18, .heavy)).opacity(0.5).frame(width: 26, alignment: .leading)
+                        Text(word.label).font(.display(i == 0 ? 54 : max(28, 44 - CGFloat(i) * 4))).lineLimit(1).minimumScaleFactor(0.5)
+                        Spacer()
+                        Text(word.count.formatted()).font(.label(16, .bold)).opacity(0.7).monospacedDigit()
+                    }
+                    .reveal(0.15 + Double(i) * 0.12)
+                }
+            }
+        }
+    }
+}
+
+private struct SignatureCard: View {
+    let stats: WrappedStats
+    let palette: Palette
+
+    var body: some View {
+        CardScaffold(palette: palette, eyebrow: "Signature words") {
+            Text("Words that are so you.").font(.display(40)).minimumScaleFactor(0.6).reveal(0.1)
+            HStack(alignment: .top, spacing: 14) {
+                WordColumn(title: "You", words: stats.me.signatureWords, ink: palette.ink).reveal(0.4)
+                WordColumn(title: stats.otherName, words: stats.them.signatureWords, ink: palette.ink).reveal(0.6)
+            }
+            Text("Words each of you uses way more than the other.").font(.label(16, .semibold)).opacity(0.75).reveal(1.0)
+        }
+    }
+}
+
+private struct WordColumn: View {
+    let title: String
+    let words: [String]
+    let ink: Color
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text(title).font(.label(15, .heavy)).opacity(0.75).lineLimit(1)
+            if words.isEmpty {
+                Text("—").font(.display(28))
+            } else {
+                ForEach(words, id: \.self) { Text("“\($0)”").font(.display(26)).lineLimit(1).minimumScaleFactor(0.5) }
+            }
+        }
+        .padding(18)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(ink.opacity(0.12), in: .rect(cornerRadius: 22))
+    }
+}
+
+private struct EmojiCard: View {
+    let stats: WrappedStats
+    let palette: Palette
+    @State private var bounce = false
+
+    var body: some View {
+        CardScaffold(palette: palette, eyebrow: "Top emoji") {
+            if let top = stats.topEmojis.first {
+                Text(top.label)
+                    .font(.system(size: 130))
+                    .scaleEffect(bounce ? 1 : 0.3)
+                    .rotationEffect(.degrees(bounce ? 0 : -25))
+                    .frame(maxWidth: .infinity)
+                Text("used \(top.count.formatted()) times").font(.display(32)).frame(maxWidth: .infinity).reveal(0.5)
+                HStack(spacing: 10) {
+                    ForEach(Array(stats.topEmojis.dropFirst().enumerated()), id: \.element.id) { i, e in
+                        VStack(spacing: 4) {
+                            Text(e.label).font(.system(size: 44))
+                            Text(e.count.formatted()).font(.label(14, .bold)).opacity(0.8)
+                        }
+                        .frame(maxWidth: .infinity)
+                        .reveal(0.8 + Double(i) * 0.1)
+                    }
+                }
+            }
+        }
+        .onAppear { withAnimation(.spring(response: 0.6, dampingFraction: 0.45).delay(0.15)) { bounce = true } }
+    }
+}
+
+private struct ReactionsCard: View {
+    let stats: WrappedStats
+    let palette: Palette
+
+    var body: some View {
+        CardScaffold(palette: palette, eyebrow: "Laughs & reactions") {
+            let laughs = stats.me.laughs + stats.them.laughs
+            if laughs > 0 {
+                CountUp(value: laughs).font(.display(90)).reveal(0.1)
+                Text("hahas, lols, and 😂s").font(.label(22, .bold)).reveal(0.3)
+                Text(stats.me.laughs >= stats.them.laughs ? "You laugh the most." : "\(stats.themLabel) laughs the most.")
+                    .font(.label(19, .semibold)).opacity(0.85).reveal(0.6)
+            }
+            let reactions = Reaction.allCases.filter { (stats.me.reactions[$0] ?? 0) + (stats.them.reactions[$0] ?? 0) > 0 }.prefix(4)
+            if !reactions.isEmpty {
+                VStack(spacing: 10) {
+                    HStack {
+                        Text("Tapbacks").font(.label(14, .heavy)).opacity(0.7)
+                        Spacer()
+                        Text("You").frame(width: 70, alignment: .trailing)
+                        Text(stats.isGroup ? "Others" : stats.otherName).lineLimit(1).frame(width: 80, alignment: .trailing)
+                    }
+                    .font(.label(14, .heavy))
+                    ForEach(Array(reactions), id: \.self) { r in
+                        HStack {
+                            Text(r.symbol).font(.system(size: 28))
+                            Spacer()
+                            Text((stats.me.reactions[r] ?? 0).formatted()).frame(width: 70, alignment: .trailing)
+                            Text((stats.them.reactions[r] ?? 0).formatted()).frame(width: 80, alignment: .trailing)
+                        }
+                        .font(.label(20, .heavy)).monospacedDigit()
+                    }
+                }
+                .padding(18)
+                .background(palette.ink.opacity(0.12), in: .rect(cornerRadius: 22))
+                .reveal(0.9)
+            }
+        }
+    }
+}
+
+private struct LoveCard: View {
+    let stats: WrappedStats
+    let palette: Palette
+    @State private var beat = false
+
+    var body: some View {
+        CardScaffold(palette: palette, eyebrow: "Said it") {
+            Image(systemName: "heart.fill")
+                .font(.system(size: 80))
+                .scaleEffect(beat ? 1.08 : 0.94)
+                .animation(.easeInOut(duration: 0.55).repeatForever(autoreverses: true), value: beat)
+                .reveal(0.05)
+            HStack(alignment: .firstTextBaseline, spacing: 12) {
+                CountUp(value: stats.me.loveYous + stats.them.loveYous, delay: 0.3).font(.display(96))
+            }
+            .reveal(0.2)
+            Text("“love you”s").font(.display(34)).reveal(0.4)
+            Text(stats.isGroup
+                 ? "You said it \(stats.me.loveYous.formatted()) times."
+                 : "You: \(stats.me.loveYous.formatted()). \(stats.otherName): \(stats.them.loveYous.formatted()).")
+                .font(.label(20, .semibold)).opacity(0.85).reveal(0.9)
+        }
+        .onAppear { beat = true }
+    }
+}
+
+private struct YearsCard: View {
+    let stats: WrappedStats
+    let palette: Palette
+    @State private var grown = false
+
+    var body: some View {
+        let best = stats.perYear.max { $0.count < $1.count }
+        CardScaffold(palette: palette, eyebrow: "Year by year") {
+            Text(best.map { "\($0.label) was your year." } ?? "").font(.display(44)).minimumScaleFactor(0.6).reveal(0.1)
+            Chart(stats.perYear) { year in
+                BarMark(x: .value("Year", year.label), y: .value("Messages", grown ? year.count : 0))
+                    .foregroundStyle(year.label == best?.label ? palette.ink : palette.ink.opacity(0.4))
+                    .cornerRadius(6)
+                    .annotation(position: .top) {
+                        Text(year.count.formatted(.number.notation(.compactName))).font(.label(13, .heavy)).foregroundStyle(palette.ink)
+                            .opacity(grown ? 1 : 0)
+                    }
+            }
+            .chartYAxis(.hidden)
+            .chartYScale(domain: 0...Double((best?.count ?? 1)) * 1.15)
+            .chartXAxis {
+                AxisMarks { AxisValueLabel().font(.label(13, .bold)).foregroundStyle(palette.ink.opacity(0.85)) }
+            }
+            .frame(height: 240)
+            .reveal(0.3)
+        }
+        .onAppear { withAnimation(.spring(response: 1.2, dampingFraction: 0.85).delay(0.5)) { grown = true } }
+    }
+}
+
+private struct SummaryCard: View {
+    let stats: WrappedStats
+    let palette: Palette
+    @State private var poster: UIImage?
+
+    var body: some View {
+        ZStack {
+            GradientBackground(palette: palette)
+            VStack(spacing: 24) {
+                Spacer(minLength: 70)
+                SummaryPoster(stats: stats, palette: palette, animatedBackground: false)
+                    .clipShape(.rect(cornerRadius: 28))
+                    .shadow(color: .black.opacity(0.35), radius: 20, y: 10)
+                    .padding(.horizontal, 36)
+                    .reveal(0.1)
+                if let poster {
+                    ShareLink(item: Image(uiImage: poster), preview: SharePreview("Text Wrapped", image: Image(uiImage: poster))) {
+                        Label("Share", systemImage: "square.and.arrow.up").frame(maxWidth: .infinity)
+                    }
+                    .buttonStyle(PillButtonStyle(filled: true))
+                    .padding(.horizontal, 36)
+                    .reveal(0.4)
+                }
+                Spacer(minLength: 30)
+            }
+        }
+        .onAppear(perform: render)
+    }
+
+    @MainActor private func render() {
+        let renderer = ImageRenderer(content: SummaryPoster(stats: stats, palette: palette, animatedBackground: false).frame(width: 360, height: 640))
+        renderer.scale = 3
+        poster = renderer.uiImage
+    }
+}
+
+/// The shareable recap. Also rendered to an image.
+struct SummaryPoster: View {
+    let stats: WrappedStats
+    let palette: Palette
+    var animatedBackground = true
+
+    var body: some View {
+        ZStack {
+            LinearGradient(colors: palette.colors, startPoint: .topLeading, endPoint: .bottomTrailing)
+            VStack(alignment: .leading, spacing: 18) {
+                Text("TEXT WRAPPED").font(.label(13, .heavy)).tracking(2.5).opacity(0.8)
+                Text(stats.isGroup ? stats.title : "You & \(stats.otherName)")
+                    .font(.display(36)).lineLimit(2).minimumScaleFactor(0.5)
+                LazyVGrid(columns: [GridItem(.flexible(), alignment: .topLeading), GridItem(.flexible(), alignment: .topLeading)], spacing: 18) {
+                    Stat(label: "Messages", value: stats.total.formatted())
+                    Stat(label: "Since", value: stats.firstMessage.map { $0.date.formatted(.dateTime.month(.abbreviated).year()) } ?? "—")
+                    Stat(label: "Biggest day", value: stats.busiestDay.map { $0.count.formatted() } ?? "—")
+                    Stat(label: "Longest streak", value: "\(stats.longestStreak?.days ?? 0) days")
+                    Stat(label: "Top emoji", value: stats.topEmojis.first?.label ?? "—")
+                    Stat(label: "Top word", value: stats.topWords.first?.label ?? "—")
+                }
+                Spacer(minLength: 0)
+                Text(splitLine).font(.label(15, .bold)).opacity(0.85)
+            }
+            .padding(26)
+            .foregroundStyle(palette.ink)
+        }
+        .aspectRatio(9 / 16, contentMode: .fit)
+    }
+
+    private var splitLine: String {
+        if stats.isGroup { return "\(stats.leaderboard.first?.label ?? "Someone") talks the most." }
+        return "You \(Format.percent(stats.me.messages, of: stats.total))% · \(stats.otherName) \(Format.percent(stats.them.messages, of: stats.total))%"
+    }
+}
+
+private struct Stat: View {
+    let label: String
+    let value: String
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(label.uppercased()).font(.label(11, .heavy)).tracking(1).opacity(0.7)
+            Text(value).font(.display(24)).lineLimit(1).minimumScaleFactor(0.5)
+        }
+    }
+}

@@ -1,0 +1,82 @@
+import SwiftUI
+
+@main
+struct TextWrappedApp: App {
+    @State private var model = AppModel()
+
+    var body: some Scene {
+        WindowGroup {
+            RootView()
+                .environment(model)
+                .preferredColorScheme(.dark)
+                .task { await model.start() }
+        }
+    }
+}
+
+struct RootView: View {
+    @Environment(AppModel.self) private var model
+    @State private var story: WrappedStats?
+    @State private var building: String?
+    @State private var error: String?
+
+    var body: some View {
+        NavigationStack {
+            Group {
+                switch model.phase {
+                case .ready:
+                    ThreadListView(onPick: open)
+                case .loading(let message):
+                    LoadingView(message: message)
+                case .empty, .failed:
+                    HomeView(onDemo: { open(DemoThread.conversation) })
+                }
+            }
+        }
+        .overlay {
+            if let building { LoadingView(message: "Wrapping \(building)…").transition(.opacity) }
+        }
+        .animation(.easeInOut, value: building)
+        .fullScreenCover(item: $story) { StoryView(stats: $0, startIndex: UserDefaults.standard.integer(forKey: "demoPage")) }
+        .task {
+            // Launch with `-demoPage N` to jump straight into page N of the demo (used for screenshots).
+            if UserDefaults.standard.object(forKey: "demoPage") != nil { open(DemoThread.conversation) }
+        }
+        .alert("Couldn't build the recap", isPresented: .constant(error != nil), presenting: error) { _ in
+            Button("OK") { error = nil }
+        } message: { Text($0) }
+    }
+
+    private func open(_ conversation: Conversation) {
+        building = conversation.id == DemoThread.conversation.id ? DemoThread.name : conversation.title
+        Task {
+            defer { building = nil }
+            do {
+                let stats = try await model.wrapped(for: conversation)
+                if stats.total == 0 { error = "That thread has no messages to recap." } else { story = stats }
+            } catch {
+                self.error = error.localizedDescription
+            }
+        }
+    }
+}
+
+struct LoadingView: View {
+    let message: String
+    @State private var pulse = false
+
+    var body: some View {
+        ZStack {
+            GradientBackground(palette: .electric)
+            VStack(spacing: 20) {
+                Image(systemName: "bubble.left.and.text.bubble.right.fill")
+                    .font(.system(size: 56))
+                    .scaleEffect(pulse ? 1.1 : 0.92)
+                    .animation(.easeInOut(duration: 0.8).repeatForever(), value: pulse)
+                Text(message).font(.label(20))
+            }
+            .foregroundStyle(.white)
+        }
+        .onAppear { pulse = true }
+    }
+}

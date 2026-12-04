@@ -1,0 +1,192 @@
+import Foundation
+import SQLite3
+
+struct Conversation: Identifiable, Hashable, Sendable {
+    let id: String
+    var chatIDs: [Int64]
+    var handles: [String]
+    var groupName: String
+    var title: String
+    var messageCount: Int
+    var firstDate: Date?
+    var lastDate: Date?
+
+    var isGroup: Bool { handles.count > 1 }
+}
+
+enum MessagesDatabaseError: LocalizedError {
+    case cannotOpen(String)
+    case notMessagesDatabase
+    case query(String)
+
+    var errorDescription: String? {
+        switch self {
+        case .cannotOpen(let msg): "Couldn't open the file: \(msg)"
+        case .notMessagesDatabase: "That file isn't a Messages database. Pick chat.db from your Mac or sms.db from an iPhone backup."
+        case .query(let msg): "Couldn't read the database: \(msg)"
+        }
+    }
+}
+
+/// Read-only access to a copy of the Messages database (`chat.db` on a Mac, `sms.db` in an iPhone backup).
+final class MessagesDatabase: @unchecked Sendable {
+    private var db: OpaquePointer?
+    private let messageColumns: Set<String>
+
+    init(url: URL) throws {
+        let path = url.path(percentEncoded: true)
+        // immutable=1 lets SQLite read a WAL-mode file without -wal/-shm siblings or write access.
+        let uri = "file:\(path)?immutable=1"
+        guard sqlite3_open_v2(uri, &db, SQLITE_OPEN_READONLY | SQLITE_OPEN_URI, nil) == SQLITE_OK else {
+            let msg = db.map { String(cString: sqlite3_errmsg($0)) } ?? "unknown error"
+            sqlite3_close(db)
+            db = nil
+            throw MessagesDatabaseError.cannotOpen(msg)
+        }
+
+        var tables = Set<String>()
+        var columns = Set<String>()
+        do {
+            try Self.run(db, "SELECT name FROM sqlite_master WHERE type = 'table'") { tables.insert(Self.string($0, 0)) }
+            try Self.run(db, "PRAGMA table_info(message)") { columns.insert(Self.string($0, 1)) }
+        } catch {
+            sqlite3_close(db)
+            throw MessagesDatabaseError.notMessagesDatabase
+        }
+        guard ["message", "chat", "chat_message_join", "handle", "chat_handle_join"].allSatisfy(tables.contains) else {
+            sqlite3_close(db)
+            throw MessagesDatabaseError.notMessagesDatabase
+        }
+        messageColumns = columns
+    }
+
+    deinit { sqlite3_close(db) }
+
+    func conversations() throws -> [Conversation] {
+        struct Row { var identifier: String; var name: String; var count: Int; var first: Int64; var last: Int64 }
+        var rows: [Int64: Row] = [:]
+        try Self.run(db, """
+            SELECT c.ROWID, IFNULL(c.chat_identifier, ''), IFNULL(c.display_name, ''),
+                   COUNT(*), MIN(m.date), MAX(m.date)
+            FROM chat c
+            JOIN chat_message_join j ON j.chat_id = c.ROWID
+            JOIN message m ON m.ROWID = j.message_id
+            GROUP BY c.ROWID
+            """) { stmt in
+            rows[sqlite3_column_int64(stmt, 0)] = Row(
+                identifier: Self.string(stmt, 1), name: Self.string(stmt, 2),
+                count: Int(sqlite3_column_int64(stmt, 3)),
+                first: sqlite3_column_int64(stmt, 4), last: sqlite3_column_int64(stmt, 5))
+        }
+
+        var handlesByChat: [Int64: Set<String>] = [:]
+        try Self.run(db, "SELECT chj.chat_id, h.id FROM chat_handle_join chj JOIN handle h ON h.ROWID = chj.handle_id") { stmt in
+            handlesByChat[sqlite3_column_int64(stmt, 0), default: []].insert(Handle.normalize(Self.string(stmt, 1)))
+        }
+
+        // iMessage and SMS threads with the same people are separate chats; merge them.
+        var merged: [String: Conversation] = [:]
+        for (chatID, row) in rows {
+            var handles = handlesByChat[chatID].map { Array($0).sorted() } ?? []
+            if handles.isEmpty { handles = [Handle.normalize(row.identifier)] }
+            let key = handles.count > 1 ? "g:\(row.name)|\(handles.joined(separator: ","))" : "p:\(handles[0])"
+            let first = Self.date(fromAppleTime: row.first)
+            let last = Self.date(fromAppleTime: row.last)
+            if var existing = merged[key] {
+                existing.chatIDs.append(chatID)
+                existing.messageCount += row.count
+                existing.firstDate = min(existing.firstDate ?? first, first)
+                existing.lastDate = max(existing.lastDate ?? last, last)
+                merged[key] = existing
+            } else {
+                merged[key] = Conversation(
+                    id: key, chatIDs: [chatID], handles: handles, groupName: row.name, title: row.name,
+                    messageCount: row.count, firstDate: first, lastDate: last)
+            }
+        }
+        return merged.values.sorted { $0.messageCount > $1.messageCount }
+    }
+
+    func messages(in conversation: Conversation) throws -> [ChatMessage] {
+        let body = messageColumns.contains("attributedBody") ? "m.attributedBody" : "NULL"
+        let assoc = messageColumns.contains("associated_message_type") ? "m.associated_message_type" : "0"
+        let itemType = messageColumns.contains("item_type") ? "m.item_type" : "0"
+        let attach = messageColumns.contains("cache_has_attachments") ? "m.cache_has_attachments" : "0"
+        let placeholders = conversation.chatIDs.map { _ in "?" }.joined(separator: ",")
+        let sql = """
+            SELECT DISTINCT m.ROWID, m.date, m.is_from_me, IFNULL(h.id, ''), m.text, \(body), \(assoc), \(attach), \(itemType)
+            FROM chat_message_join j
+            JOIN message m ON m.ROWID = j.message_id
+            LEFT JOIN handle h ON h.ROWID = m.handle_id
+            WHERE j.chat_id IN (\(placeholders))
+            ORDER BY m.date
+            """
+
+        var result: [ChatMessage] = []
+        result.reserveCapacity(conversation.messageCount)
+        try Self.run(db, sql, bind: conversation.chatIDs) { stmt in
+            guard sqlite3_column_int64(stmt, 8) == 0 else { return } // group renames, member changes
+            let assocType = Int(sqlite3_column_int64(stmt, 6))
+            if assocType >= 3000 { return } // removed tapbacks
+
+            var text = Self.optionalString(stmt, 4) ?? ""
+            if text.isEmpty, let blob = Self.blob(stmt, 5) {
+                text = AttributedBodyDecoder.text(from: blob) ?? ""
+            }
+            text = text.replacingOccurrences(of: "\u{FFFC}", with: "").trimmingCharacters(in: .whitespacesAndNewlines)
+
+            let hasAttachment = sqlite3_column_int64(stmt, 7) != 0
+            var reaction = Reaction(rawValue: assocType)
+            if reaction == nil, assocType == 0 { reaction = Reaction.fromFallbackText(text) }
+            if reaction == nil, text.isEmpty, !hasAttachment { return }
+
+            let fromMe = sqlite3_column_int64(stmt, 2) != 0
+            result.append(ChatMessage(
+                date: Self.date(fromAppleTime: sqlite3_column_int64(stmt, 1)),
+                isFromMe: fromMe,
+                sender: fromMe ? "" : Handle.normalize(Self.string(stmt, 3)),
+                text: reaction == nil ? text : "",
+                reaction: reaction,
+                hasAttachment: hasAttachment))
+        }
+        return result
+    }
+
+    // MARK: - SQLite helpers
+
+    /// chat.db stores dates as seconds (older) or nanoseconds (newer) since 2001-01-01.
+    static func date(fromAppleTime value: Int64) -> Date {
+        let seconds = value > 100_000_000_000 ? Double(value) / 1_000_000_000 : Double(value)
+        return Date(timeIntervalSinceReferenceDate: seconds)
+    }
+
+    private static func run(_ db: OpaquePointer?, _ sql: String, bind: [Int64] = [], row: (OpaquePointer) -> Void) throws {
+        var stmt: OpaquePointer?
+        guard sqlite3_prepare_v2(db, sql, -1, &stmt, nil) == SQLITE_OK, let stmt else {
+            throw MessagesDatabaseError.query(String(cString: sqlite3_errmsg(db)))
+        }
+        defer { sqlite3_finalize(stmt) }
+        for (i, value) in bind.enumerated() { sqlite3_bind_int64(stmt, Int32(i + 1), value) }
+        while true {
+            let rc = sqlite3_step(stmt)
+            if rc == SQLITE_ROW { row(stmt) } else if rc == SQLITE_DONE { break } else {
+                throw MessagesDatabaseError.query(String(cString: sqlite3_errmsg(db)))
+            }
+        }
+    }
+
+    private static func string(_ stmt: OpaquePointer, _ col: Int32) -> String {
+        optionalString(stmt, col) ?? ""
+    }
+
+    private static func optionalString(_ stmt: OpaquePointer, _ col: Int32) -> String? {
+        guard let cString = sqlite3_column_text(stmt, col) else { return nil }
+        return String(cString: cString)
+    }
+
+    private static func blob(_ stmt: OpaquePointer, _ col: Int32) -> Data? {
+        guard let ptr = sqlite3_column_blob(stmt, col) else { return nil }
+        let count = Int(sqlite3_column_bytes(stmt, col))
+        return count > 0 ? Data(bytes: ptr, count: count) : nil
+    }
+}
