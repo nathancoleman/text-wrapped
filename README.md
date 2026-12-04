@@ -32,7 +32,7 @@ Everything runs on your own devices. No accounts, no servers, no analytics, no n
 
 ## Picking a thread
 
-Thread lists (iPhone, Mac, and the Mac's list seen from the iPhone) sort by most messages, most recent, longest running, first texted, or name. The choice is remembered.
+Threads show the same photos Messages does: the contact's photo, the group photo set in Messages, or two members' photos for a group without one. Thread lists (iPhone, Mac, and the Mac's list seen from the iPhone) sort by most messages, most recent, longest running, first texted, or name. The choice is remembered.
 
 ## Drive the Mac from your iPhone
 

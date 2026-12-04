@@ -10,6 +10,8 @@ struct Conversation: Identifiable, Hashable, Sendable {
     var messageCount: Int
     var firstDate: Date?
     var lastDate: Date?
+    /// The group photo set in Messages, relative to the Attachments folder.
+    var groupPhotoPath: String? = nil
 
     var isGroup: Bool { handles.count > 1 }
 }
@@ -33,6 +35,7 @@ final class MessagesDatabase: @unchecked Sendable {
     private var db: OpaquePointer?
     private let messageColumns: Set<String>
     private let hasAttachmentTables: Bool
+    private let chatColumns: Set<String>
 
     init(url: URL) throws {
         let path = url.path(percentEncoded: true)
@@ -47,9 +50,11 @@ final class MessagesDatabase: @unchecked Sendable {
 
         var tables = Set<String>()
         var columns = Set<String>()
+        var chatCols = Set<String>()
         do {
             try Self.run(db, "SELECT name FROM sqlite_master WHERE type = 'table'") { tables.insert(Self.string($0, 0)) }
             try Self.run(db, "PRAGMA table_info(message)") { columns.insert(Self.string($0, 1)) }
+            try Self.run(db, "PRAGMA table_info(chat)") { chatCols.insert(Self.string($0, 1)) }
         } catch {
             sqlite3_close(db)
             throw MessagesDatabaseError.notMessagesDatabase
@@ -59,17 +64,19 @@ final class MessagesDatabase: @unchecked Sendable {
             throw MessagesDatabaseError.notMessagesDatabase
         }
         messageColumns = columns
+        chatColumns = chatCols
         hasAttachmentTables = tables.contains("attachment") && tables.contains("message_attachment_join")
     }
 
     deinit { sqlite3_close(db) }
 
     func conversations() throws -> [Conversation] {
-        struct Row { var identifier: String; var name: String; var count: Int; var first: Int64; var last: Int64 }
+        struct Row { var identifier: String; var name: String; var count: Int; var first: Int64; var last: Int64; var properties: Data? }
         var rows: [Int64: Row] = [:]
+        let properties = chatColumns.contains("properties") ? "c.properties" : "NULL"
         try Self.run(db, """
             SELECT c.ROWID, IFNULL(c.chat_identifier, ''), IFNULL(c.display_name, ''),
-                   COUNT(*), MIN(m.date), MAX(m.date)
+                   COUNT(*), MIN(m.date), MAX(m.date), \(properties)
             FROM chat c
             JOIN chat_message_join j ON j.chat_id = c.ROWID
             JOIN message m ON m.ROWID = j.message_id
@@ -78,7 +85,25 @@ final class MessagesDatabase: @unchecked Sendable {
             rows[sqlite3_column_int64(stmt, 0)] = Row(
                 identifier: Self.string(stmt, 1), name: Self.string(stmt, 2),
                 count: Int(sqlite3_column_int64(stmt, 3)),
-                first: sqlite3_column_int64(stmt, 4), last: sqlite3_column_int64(stmt, 5))
+                first: sqlite3_column_int64(stmt, 4), last: sqlite3_column_int64(stmt, 5), properties: Self.blob(stmt, 6))
+        }
+
+        // Group photos: chat.properties is a plist whose groupPhotoGuid names an attachment.
+        var groupPhotoGUIDs: [Int64: String] = [:]
+        for (chatID, row) in rows {
+            guard let data = row.properties,
+                  let plist = try? PropertyListSerialization.propertyList(from: data, format: nil) as? [String: Any],
+                  let guid = plist["groupPhotoGuid"] as? String, !guid.isEmpty else { continue }
+            groupPhotoGUIDs[chatID] = guid
+        }
+        var attachmentPaths: [String: String] = [:]
+        if hasAttachmentTables, !groupPhotoGUIDs.isEmpty {
+            let guids = Array(Set(groupPhotoGUIDs.values))
+            let list = guids.map { "'" + $0.replacingOccurrences(of: "'", with: "''") + "'" }.joined(separator: ",")
+            try? Self.run(db, "SELECT guid, IFNULL(filename, '') FROM attachment WHERE guid IN (\(list))") { stmt in
+                let filename = Self.string(stmt, 1)
+                if let range = filename.range(of: "Attachments/") { attachmentPaths[Self.string(stmt, 0)] = String(filename[range.upperBound...]) }
+            }
         }
 
         var handlesByChat: [Int64: Set<String>] = [:]
@@ -99,11 +124,13 @@ final class MessagesDatabase: @unchecked Sendable {
                 existing.messageCount += row.count
                 existing.firstDate = min(existing.firstDate ?? first, first)
                 existing.lastDate = max(existing.lastDate ?? last, last)
+                if existing.groupPhotoPath == nil { existing.groupPhotoPath = groupPhotoGUIDs[chatID].flatMap { attachmentPaths[$0] } }
                 merged[key] = existing
             } else {
                 merged[key] = Conversation(
                     id: key, chatIDs: [chatID], handles: handles, groupName: row.name, title: row.name,
-                    messageCount: row.count, firstDate: first, lastDate: last)
+                    messageCount: row.count, firstDate: first, lastDate: last,
+                    groupPhotoPath: groupPhotoGUIDs[chatID].flatMap { attachmentPaths[$0] })
             }
         }
         return merged.values.sorted { $0.messageCount > $1.messageCount }

@@ -179,6 +179,35 @@ final class MessagesDatabaseTests: XCTestCase {
         XCTAssertEqual(String(cString: sqlite3_column_text(stmt, 0)), "fresh")
     }
 
+    func testReadsGroupPhoto() throws {
+        let url = FileManager.default.temporaryDirectory.appending(path: "group-\(UUID().uuidString).db")
+        defer { try? FileManager.default.removeItem(at: url) }
+        let plist = try PropertyListSerialization.data(fromPropertyList: ["groupPhotoGuid": "at_0_ABC"], format: .binary, options: 0)
+        let hex = plist.map { String(format: "%02X", $0) }.joined()
+        var db: OpaquePointer?
+        sqlite3_open(url.path, &db)
+        let sql = """
+            CREATE TABLE handle (ROWID INTEGER PRIMARY KEY, id TEXT);
+            CREATE TABLE chat (ROWID INTEGER PRIMARY KEY, chat_identifier TEXT, display_name TEXT, style INTEGER, properties BLOB);
+            CREATE TABLE chat_handle_join (chat_id INTEGER, handle_id INTEGER);
+            CREATE TABLE chat_message_join (chat_id INTEGER, message_id INTEGER);
+            CREATE TABLE message (ROWID INTEGER PRIMARY KEY, text TEXT, handle_id INTEGER, is_from_me INTEGER, date INTEGER);
+            CREATE TABLE attachment (ROWID INTEGER PRIMARY KEY, guid TEXT, filename TEXT, mime_type TEXT);
+            CREATE TABLE message_attachment_join (message_id INTEGER, attachment_id INTEGER);
+            INSERT INTO handle VALUES (1, '+15551112222'), (2, '+15553334444');
+            INSERT INTO chat VALUES (1, 'chat1', 'Crew', 43, X'\(hex)');
+            INSERT INTO chat_handle_join VALUES (1, 1), (1, 2);
+            INSERT INTO message VALUES (1, 'yo', 1, 0, 700000000);
+            INSERT INTO chat_message_join VALUES (1, 1);
+            INSERT INTO attachment VALUES (1, 'at_0_ABC', '~/Library/Messages/Attachments/aa/01/at_0_ABC/GroupPhoto.jpeg', 'image/jpeg');
+            """
+        XCTAssertEqual(sqlite3_exec(db, sql, nil, nil, nil), SQLITE_OK, String(cString: sqlite3_errmsg(db)))
+        sqlite3_close(db)
+        let group = try XCTUnwrap(MessagesDatabase(url: url).conversations().first)
+        XCTAssertTrue(group.isGroup)
+        XCTAssertEqual(group.groupPhotoPath, "aa/01/at_0_ABC/GroupPhoto.jpeg")
+    }
+
     func testRejectsOtherDatabases() throws {
         let url = FileManager.default.temporaryDirectory.appending(path: "other-\(UUID().uuidString).db")
         defer { try? FileManager.default.removeItem(at: url) }

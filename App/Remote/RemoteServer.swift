@@ -129,9 +129,12 @@ final class RemoteServer {
 
         switch request {
         case .listThreads:
-            let threads = model.conversations.filter { $0.messageCount >= 10 }.map {
-                RemoteThread(id: $0.id, title: $0.title, messageCount: $0.messageCount,
-                             firstDate: $0.firstDate, lastDate: $0.lastDate, isGroup: $0.isGroup)
+            var threads: [RemoteThread] = []
+            for c in model.conversations where c.messageCount >= 10 {
+                let avatars = await model.threadAvatars(for: c)
+                threads.append(RemoteThread(id: c.id, title: c.title, messageCount: c.messageCount,
+                                            firstDate: c.firstDate, lastDate: c.lastDate, isGroup: c.isGroup,
+                                            avatars: avatars.isEmpty ? nil : avatars))
             }
             RemoteFraming.send(RemoteResponse.threads(threads), on: connection)
         case .wrap(let id):

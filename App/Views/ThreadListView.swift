@@ -1,3 +1,4 @@
+import ImageIO
 import SwiftUI
 
 #if os(iOS)
@@ -73,24 +74,48 @@ struct ThreadListView: View {
 #endif
 
 struct ThreadRow: View {
+    @Environment(AppModel.self) private var model
     let conversation: Conversation
     var sort: ThreadSort = .messages
+    /// Photos sent along by the Mac (remote list); otherwise loaded from this device.
+    var preloaded: [Data]?
+    @State private var photos: [CGImage] = []
 
     private static let palettes: [Palette] = [.sunset, .electric, .lime, .ocean, .candy, .ember, .mint]
 
     var body: some View {
         HStack(spacing: 14) {
             let palette = Self.palettes[conversation.id.unicodeScalars.reduce(0) { $0 + Int($1.value) } % Self.palettes.count]
-            ZStack {
-                Circle().fill(LinearGradient(colors: palette.colors, startPoint: .topLeading, endPoint: .bottomTrailing))
-                if conversation.isGroup {
-                    Image(systemName: "person.3.fill").font(.system(size: 16, weight: .bold))
+            Group {
+                if photos.count >= 2 {
+                    // Two members, overlapping, like Messages shows a group without its own photo.
+                    ZStack {
+                        circle(photos[1]).frame(width: 32, height: 32).offset(x: 8, y: -8)
+                        circle(photos[0]).frame(width: 32, height: 32).offset(x: -7, y: 7)
+                            .overlay(Circle().stroke(Color(hex: 0x0B0820), lineWidth: 2).offset(x: -7, y: 7))
+                    }
+                } else if let photo = photos.first {
+                    circle(photo)
                 } else {
-                    Text(initials).font(.label(18, .heavy))
+                    ZStack {
+                        Circle().fill(LinearGradient(colors: palette.colors, startPoint: .topLeading, endPoint: .bottomTrailing))
+                        if conversation.isGroup {
+                            Image(systemName: "person.3.fill").font(.system(size: 16, weight: .bold))
+                        } else {
+                            Text(initials).font(.label(18, .heavy))
+                        }
+                    }
+                    .foregroundStyle(palette.ink)
                 }
             }
-            .foregroundStyle(palette.ink)
             .frame(width: 48, height: 48)
+            .task(id: conversation.id) {
+                let data: [Data]
+                if let preloaded { data = preloaded } else { data = await model.threadAvatars(for: conversation) }
+                photos = data.compactMap { d in
+                    CGImageSourceCreateWithData(d as CFData, nil).flatMap { PhotoLoader.thumbnail(source: $0, maxPixel: 160) }
+                }
+            }
 
             VStack(alignment: .leading, spacing: 3) {
                 Text(conversation.title).font(.label(17, .bold)).lineLimit(1)
@@ -101,6 +126,10 @@ struct ThreadRow: View {
         }
         .padding(.vertical, 4)
         .foregroundStyle(.white)
+    }
+
+    private func circle(_ image: CGImage) -> some View {
+        Image(decorative: image, scale: 1).resizable().scaledToFill().clipShape(.circle)
     }
 
     private var initials: String {

@@ -45,6 +45,13 @@ final class ContactResolver: @unchecked Sendable {
         contactIDs = ids
     }
 
+    /// The small contact photo Messages shows in its list.
+    func thumbnail(for handle: String) -> Data? {
+        guard let id = contactIDs[handle] else { return nil }
+        let keys = [CNContactThumbnailImageDataKey, CNContactImageDataAvailableKey] as [CNKeyDescriptor]
+        return (try? CNContactStore().unifiedContact(withIdentifier: id, keysToFetch: keys))?.thumbnailImageData
+    }
+
     /// The contact photo for a handle, downscaled for embedding in a wrap.
     func photo(for handle: String) -> Data? {
         guard let id = contactIDs[handle] else { return nil }

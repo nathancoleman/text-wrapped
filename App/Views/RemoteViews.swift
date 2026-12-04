@@ -87,7 +87,8 @@ struct RemoteThreadsView: View {
                     Button { build(thread) } label: {
                         ThreadRow(conversation: Conversation(id: thread.id, chatIDs: [], handles: thread.isGroup ? ["", " "] : [""],
                                                              groupName: "", title: thread.title, messageCount: thread.messageCount,
-                                                             firstDate: thread.firstDate, lastDate: thread.lastDate), sort: sort)
+                                                             firstDate: thread.firstDate, lastDate: thread.lastDate), sort: sort,
+                                  preloaded: thread.avatars ?? [])
                     }
                     .listRowBackground(Color.white.opacity(0.06))
                     .disabled(working != nil)

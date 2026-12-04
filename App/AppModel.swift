@@ -17,6 +17,7 @@ final class AppModel {
     var conversations: [Conversation] = []
     private var database: MessagesDatabase?
     private var attachmentsRoot: URL?
+    private var avatarCache: [String: [Data]] = [:]
     /// iOS: wraps received from the Mac app.
     var savedWraps: [URL] = []
     #if os(macOS)
@@ -210,6 +211,28 @@ final class AppModel {
         loadSavedWraps()
     }
     #endif
+
+    /// The photos Messages would show for a thread: its group photo, else up to two contact photos.
+    func threadAvatars(for conversation: Conversation) async -> [Data] {
+        if let cached = avatarCache[conversation.id] { return cached }
+        let contacts = contacts, root = attachmentsRoot
+        let result = await Task.detached(priority: .utility) { () -> [Data] in
+            if conversation.id == DemoThread.conversation.id {
+                return DemoThread.avatar("😎", 0xFF4F8B, 0xFFB86B).map { [$0] } ?? []
+            }
+            if let path = conversation.groupPhotoPath, let root {
+                let fm = FileManager.default
+                if let url = [root.appending(path: path), root.appending(path: path + ".jpg")].first(where: { fm.fileExists(atPath: $0.path) }),
+                   let data = PhotoLoader.jpegData(url, maxPixel: 160) {
+                    return [data]
+                }
+            }
+            return conversation.handles.lazy.compactMap { contacts.thumbnail(for: $0) }
+                .prefix(2).compactMap { PhotoLoader.jpegData($0, maxPixel: 160) }
+        }.value
+        avatarCache[conversation.id] = result
+        return result
+    }
 
     func wrapped(for conversation: Conversation) async throws -> WrappedStats {
         let contacts = contacts

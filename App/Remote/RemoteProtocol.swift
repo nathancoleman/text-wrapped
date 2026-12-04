@@ -55,6 +55,8 @@ struct RemoteThread: Codable, Identifiable, Hashable, Sendable {
     var firstDate: Date?
     var lastDate: Date?
     var isGroup: Bool
+    /// Up to two small JPEGs: the group photo or contact photos, as Messages shows them.
+    var avatars: [Data]? = nil
 }
 
 enum RemoteRequest: Codable, Sendable {
