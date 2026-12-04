@@ -169,19 +169,3 @@ struct Step: View {
     }
 }
 
-struct PillButtonStyle: ButtonStyle {
-    let filled: Bool
-
-    func makeBody(configuration: Configuration) -> some View {
-        configuration.label
-            .font(.label(18, .heavy))
-            .padding(.vertical, 18)
-            .padding(.horizontal, 24)
-            .foregroundStyle(filled ? Color(hex: 0x1B0B2E) : .white)
-            .background {
-                Capsule().fill(filled ? AnyShapeStyle(.white) : AnyShapeStyle(.white.opacity(0.16)))
-            }
-            .scaleEffect(configuration.isPressed ? 0.96 : 1)
-            .animation(.spring(response: 0.3, dampingFraction: 0.6), value: configuration.isPressed)
-    }
-}

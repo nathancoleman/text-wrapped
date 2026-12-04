@@ -61,6 +61,10 @@ struct WrappedStats: Identifiable, Sendable, Codable {
     var firstLoveYou: Moment?
     var chapters: [YearChapter] = []
     var firstPhoto: PhotoMoment?
+    /// True when the real first photo isn't on this device and `firstPhoto` is the earliest one that is.
+    var firstPhotoIsEarliestSaved: Bool?
+    /// Phone numbers / emails of the people in the thread, for "Open in Messages".
+    var addresses: [String]?
     /// You first, then the people in the thread. Optional so older wrap files still open.
     var avatars: [Avatar]?
     /// Messages right after the first text, shown faded for context.

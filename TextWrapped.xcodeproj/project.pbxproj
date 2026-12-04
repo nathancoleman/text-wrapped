@@ -7,8 +7,11 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		061EAB848902CA9DE2E4078E /* WrapArchive.swift in Sources */ = {isa = PBXBuildFile; fileRef = 799EDD3C5027709586A221E6 /* WrapArchive.swift */; };
 		0F2A6DC534B8A002AFCF899F /* HomeView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B1F3A7CCD6B49DBCAD0D46BC /* HomeView.swift */; };
 		0F7DDF3DCFE96898D1A370AA /* AppModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8CD1838378F542A5EA01B8F3 /* AppModel.swift */; };
+		1B40AE1E22D563B959DBCFBA /* MessagesViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = E998D7664426EB5AD53710B2 /* MessagesViewController.swift */; };
+		1E4464FBAEED07ACE9F21EFA /* MomentCards.swift in Sources */ = {isa = PBXBuildFile; fileRef = CB3CDC4DD842161D609D1924 /* MomentCards.swift */; };
 		202B031B3A978E5158BC7685 /* Era.swift in Sources */ = {isa = PBXBuildFile; fileRef = AD1E999ABCA7336B2B0AD189 /* Era.swift */; };
 		204CAF6A7343F0F0D6E8669D /* StoryView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 46D19DB0F028DBACA1F29CE2 /* StoryView.swift */; };
 		209D0A60E31827D027C375AF /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 8336EFF75648CFDD4A89DA77 /* Assets.xcassets */; };
@@ -22,27 +25,34 @@
 		39A494EF66AEDDCEC43705C2 /* Habits.swift in Sources */ = {isa = PBXBuildFile; fileRef = 94859594F7A85B8C7CC9A3CD /* Habits.swift */; };
 		3A0AFF099EA968D8E201316F /* Info.plist in Resources */ = {isa = PBXBuildFile; fileRef = 95B0E4FF33B14ED38C1AC2A4 /* Info.plist */; };
 		3CDA91FB04E011562CB5FF55 /* WrappedStats.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3EF34759E4F6E1E66FEE5269 /* WrappedStats.swift */; };
+		3FBC0E9041D690C355D28A20 /* Design.swift in Sources */ = {isa = PBXBuildFile; fileRef = 449368AD1EFD0BC875BA702C /* Design.swift */; };
 		41F00551EE0E397022FCCA38 /* ThreadListView.swift in Sources */ = {isa = PBXBuildFile; fileRef = DDA4E28FFA748C2831CBBE26 /* ThreadListView.swift */; };
 		4BFD1EDDC9A47F9510C546B6 /* WrappedStats.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3EF34759E4F6E1E66FEE5269 /* WrappedStats.swift */; };
 		4F315AC41D7877D31C342A2A /* ContactResolver.swift in Sources */ = {isa = PBXBuildFile; fileRef = CCD106B30056A12B1E040084 /* ContactResolver.swift */; };
 		5044022750343D766D78168D /* ThreadSort.swift in Sources */ = {isa = PBXBuildFile; fileRef = 012783FDDC8A0DC42A01933B /* ThreadSort.swift */; };
 		507E2365B6CA2DF5AB89C719 /* DemoThread.swift in Sources */ = {isa = PBXBuildFile; fileRef = 82C3F089C8DDE08C8D5BF19A /* DemoThread.swift */; };
 		54A9F9830872C21374EC43C6 /* Design.swift in Sources */ = {isa = PBXBuildFile; fileRef = 449368AD1EFD0BC875BA702C /* Design.swift */; };
+		57115D529D328072CC5E3036 /* WrappedStats.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3EF34759E4F6E1E66FEE5269 /* WrappedStats.swift */; };
 		6053309FD34F79725906051B /* RemoteClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = 625512E00BE4962207DC67BA /* RemoteClient.swift */; };
+		65AACB7350C80AEC62509C6F /* StoryView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 46D19DB0F028DBACA1F29CE2 /* StoryView.swift */; };
 		6C2A4BBC82ABE91F09FD5132 /* Era.swift in Sources */ = {isa = PBXBuildFile; fileRef = AD1E999ABCA7336B2B0AD189 /* Era.swift */; };
+		70DEDBA5C33B3D72CF037A52 /* StoryCards.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5F7E2F090F2B1E40F1F740C0 /* StoryCards.swift */; };
 		712283CC496AE9A87EF2E49D /* StoryView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 46D19DB0F028DBACA1F29CE2 /* StoryView.swift */; };
 		713A6DC218DE1CD344B8AB2F /* WrapArchive.swift in Sources */ = {isa = PBXBuildFile; fileRef = 799EDD3C5027709586A221E6 /* WrapArchive.swift */; };
+		75E305FA382C0520320B68CD /* Habits.swift in Sources */ = {isa = PBXBuildFile; fileRef = 94859594F7A85B8C7CC9A3CD /* Habits.swift */; };
 		7A6893B893934F9744A96419 /* libsqlite3.tbd in Frameworks */ = {isa = PBXBuildFile; fileRef = BE66194E4EA1E62F03DF9BE1 /* libsqlite3.tbd */; };
 		7B30EA3EB2DD397EE18C4535 /* ContactResolver.swift in Sources */ = {isa = PBXBuildFile; fileRef = CCD106B30056A12B1E040084 /* ContactResolver.swift */; };
 		7B54BD4D8F657B4D939E5495 /* AppModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8CD1838378F542A5EA01B8F3 /* AppModel.swift */; };
 		7BD01A5E63E84DB281D216C0 /* Moments.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6E45FC40366F519F73D64A1A /* Moments.swift */; };
 		7EF03190AE0EBA46D9C23840 /* RemoteClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = 625512E00BE4962207DC67BA /* RemoteClient.swift */; };
+		834A23DF4DD1AE821E17A077 /* ChatMessage.swift in Sources */ = {isa = PBXBuildFile; fileRef = BD3C73CEE92985B482EE802A /* ChatMessage.swift */; };
 		877C3AF6F93964B6C1767CCF /* MomentCards.swift in Sources */ = {isa = PBXBuildFile; fileRef = CB3CDC4DD842161D609D1924 /* MomentCards.swift */; };
 		8A8525C5D74ABB03EECC34E1 /* MessagesDatabase.swift in Sources */ = {isa = PBXBuildFile; fileRef = A04B1EB0060BBC8D318AF471 /* MessagesDatabase.swift */; };
 		8B0DBBA513D0265948227650 /* HomeView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B1F3A7CCD6B49DBCAD0D46BC /* HomeView.swift */; };
 		8E2DF03D1384BC0C88A51C24 /* MessagesDatabase.swift in Sources */ = {isa = PBXBuildFile; fileRef = A04B1EB0060BBC8D318AF471 /* MessagesDatabase.swift */; };
 		95B48FE18499D07439C6CDB0 /* ChatMessage.swift in Sources */ = {isa = PBXBuildFile; fileRef = BD3C73CEE92985B482EE802A /* ChatMessage.swift */; };
 		95C2410AF60FD0966D0E007A /* RemoteViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4BF468715BE98BCDFEC17815 /* RemoteViews.swift */; };
+		9810299287A5C5ED27A519C2 /* Moments.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6E45FC40366F519F73D64A1A /* Moments.swift */; };
 		98E7BBA990E1A14C1B73CBFD /* libsqlite3.tbd in Frameworks */ = {isa = PBXBuildFile; fileRef = BE66194E4EA1E62F03DF9BE1 /* libsqlite3.tbd */; };
 		9AA901718AD6981138B3D3A6 /* RemoteProtocol.swift in Sources */ = {isa = PBXBuildFile; fileRef = 576B7AE8E271FA52BEFD7902 /* RemoteProtocol.swift */; };
 		9B0141E6C6FD63C2EE4D39CE /* Moments.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6E45FC40366F519F73D64A1A /* Moments.swift */; };
@@ -58,9 +68,12 @@
 		E420A84F8329509208DA28D0 /* ChatMessage.swift in Sources */ = {isa = PBXBuildFile; fileRef = BD3C73CEE92985B482EE802A /* ChatMessage.swift */; };
 		E4EBD9835389C64677B02AC8 /* AttributedBodyDecoder.swift in Sources */ = {isa = PBXBuildFile; fileRef = FAB5A7919D2B2DDA38D25AAC /* AttributedBodyDecoder.swift */; };
 		E5F3C317940D0626972ED6D1 /* TextWrappedTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 46FBEAF00870A28448793907 /* TextWrappedTests.swift */; };
+		EB0A713B1B79ABE9ED30208B /* TextWrappedMessages.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = 38FD2C38FB32F9D1D9235FE5 /* TextWrappedMessages.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 		EB38B2E764A2A0737ABD35C5 /* TextWrappedApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4F7A383C89FA50AF5DA7C86C /* TextWrappedApp.swift */; };
 		EB4F05A6D3EA94910A31C5F9 /* MomentCards.swift in Sources */ = {isa = PBXBuildFile; fileRef = CB3CDC4DD842161D609D1924 /* MomentCards.swift */; };
 		F0D4F19A8997676115813BF8 /* Design.swift in Sources */ = {isa = PBXBuildFile; fileRef = 449368AD1EFD0BC875BA702C /* Design.swift */; };
+		F34249DE9793FE57349C3306 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 545B35B6433F5BE38A5AD17B /* Assets.xcassets */; };
+		FC02D8A83889EBE0F499342B /* Era.swift in Sources */ = {isa = PBXBuildFile; fileRef = AD1E999ABCA7336B2B0AD189 /* Era.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -71,13 +84,35 @@
 			remoteGlobalIDString = 11684EB9C72BB9FC4DD8F70E;
 			remoteInfo = TextWrapped;
 		};
+		74B61E35597987EC7E5B4D88 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = E4A8ADB874A9F0063FC5204F /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 07C557D5C4B831CAFBA35EAE;
+			remoteInfo = TextWrappedMessages;
+		};
 /* End PBXContainerItemProxy section */
+
+/* Begin PBXCopyFilesBuildPhase section */
+		F43DCFE1186597C67AD2A4AB /* Embed Foundation Extensions */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "";
+			dstSubfolderSpec = 13;
+			files = (
+				EB0A713B1B79ABE9ED30208B /* TextWrappedMessages.appex in Embed Foundation Extensions */,
+			);
+			name = "Embed Foundation Extensions";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
 		012783FDDC8A0DC42A01933B /* ThreadSort.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ThreadSort.swift; sourceTree = "<group>"; };
 		0BCBF92101F7F3081605BB79 /* TextWrappedTests.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = TextWrappedTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		2607E688833AA79A43CE3FEE /* MacRootView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacRootView.swift; sourceTree = "<group>"; };
 		35A3BB44EDF9E991FB73B74C /* TextWrappedMac.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = TextWrappedMac.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		38FD2C38FB32F9D1D9235FE5 /* TextWrappedMessages.appex */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = "wrapper.app-extension"; path = TextWrappedMessages.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 		3EF34759E4F6E1E66FEE5269 /* WrappedStats.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WrappedStats.swift; sourceTree = "<group>"; };
 		449368AD1EFD0BC875BA702C /* Design.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Design.swift; sourceTree = "<group>"; };
 		46D19DB0F028DBACA1F29CE2 /* StoryView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StoryView.swift; sourceTree = "<group>"; };
@@ -85,6 +120,7 @@
 		4958BEAD259CACCE93693F9D /* RemoteServer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RemoteServer.swift; sourceTree = "<group>"; };
 		4BF468715BE98BCDFEC17815 /* RemoteViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RemoteViews.swift; sourceTree = "<group>"; };
 		4F7A383C89FA50AF5DA7C86C /* TextWrappedApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TextWrappedApp.swift; sourceTree = "<group>"; };
+		545B35B6433F5BE38A5AD17B /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		576B7AE8E271FA52BEFD7902 /* RemoteProtocol.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RemoteProtocol.swift; sourceTree = "<group>"; };
 		5F7E2F090F2B1E40F1F740C0 /* StoryCards.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StoryCards.swift; sourceTree = "<group>"; };
 		625512E00BE4962207DC67BA /* RemoteClient.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RemoteClient.swift; sourceTree = "<group>"; };
@@ -102,8 +138,10 @@
 		BE66194E4EA1E62F03DF9BE1 /* libsqlite3.tbd */ = {isa = PBXFileReference; lastKnownFileType = "sourcecode.text-based-dylib-definition"; name = libsqlite3.tbd; path = usr/lib/libsqlite3.tbd; sourceTree = SDKROOT; };
 		CB3CDC4DD842161D609D1924 /* MomentCards.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MomentCards.swift; sourceTree = "<group>"; };
 		CCD106B30056A12B1E040084 /* ContactResolver.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ContactResolver.swift; sourceTree = "<group>"; };
+		CEACD59C8CD3D15CB9FB13AF /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
 		D1DBD35C7BC7E872F297D914 /* TextWrapped.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = TextWrapped.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		DDA4E28FFA748C2831CBBE26 /* ThreadListView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ThreadListView.swift; sourceTree = "<group>"; };
+		E998D7664426EB5AD53710B2 /* MessagesViewController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MessagesViewController.swift; sourceTree = "<group>"; };
 		FAB5A7919D2B2DDA38D25AAC /* AttributedBodyDecoder.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AttributedBodyDecoder.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
@@ -175,6 +213,7 @@
 			children = (
 				D1DBD35C7BC7E872F297D914 /* TextWrapped.app */,
 				35A3BB44EDF9E991FB73B74C /* TextWrappedMac.app */,
+				38FD2C38FB32F9D1D9235FE5 /* TextWrappedMessages.appex */,
 				0BCBF92101F7F3081605BB79 /* TextWrappedTests.xctest */,
 			);
 			name = Products;
@@ -212,6 +251,7 @@
 			isa = PBXGroup;
 			children = (
 				85DBD9EB8ACC78843D8A6B5B /* App */,
+				CC5E88ED85BFC98B0AC8629E /* MessagesExtension */,
 				4EB97C3CA0404E179CDE7207 /* Tests */,
 				5025D5C731C0EE46FF70DC4E /* Frameworks */,
 				64B619E2A7F5B7A2C318DABB /* Products */,
@@ -228,9 +268,37 @@
 			path = Remote;
 			sourceTree = "<group>";
 		};
+		CC5E88ED85BFC98B0AC8629E /* MessagesExtension */ = {
+			isa = PBXGroup;
+			children = (
+				545B35B6433F5BE38A5AD17B /* Assets.xcassets */,
+				CEACD59C8CD3D15CB9FB13AF /* Info.plist */,
+				E998D7664426EB5AD53710B2 /* MessagesViewController.swift */,
+			);
+			path = MessagesExtension;
+			sourceTree = "<group>";
+		};
 /* End PBXGroup section */
 
 /* Begin PBXNativeTarget section */
+		07C557D5C4B831CAFBA35EAE /* TextWrappedMessages */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 196BC8C4EB59D0C3DCF92B90 /* Build configuration list for PBXNativeTarget "TextWrappedMessages" */;
+			buildPhases = (
+				EDCBFE9E8D59EA9E913ABA9C /* Sources */,
+				EC2B81D3AEFBC39110B35DF7 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = TextWrappedMessages;
+			packageProductDependencies = (
+			);
+			productName = TextWrappedMessages;
+			productReference = 38FD2C38FB32F9D1D9235FE5 /* TextWrappedMessages.appex */;
+			productType = "com.apple.product-type.app-extension.messages";
+		};
 		11684EB9C72BB9FC4DD8F70E /* TextWrapped */ = {
 			isa = PBXNativeTarget;
 			buildConfigurationList = 43B944B5F90B088F77EA14C7 /* Build configuration list for PBXNativeTarget "TextWrapped" */;
@@ -238,10 +306,12 @@
 				8A4434CE56115CF60E7107D4 /* Sources */,
 				DEA823DD694132F545ED4492 /* Resources */,
 				201B248F82411C5CBFC2893F /* Frameworks */,
+				F43DCFE1186597C67AD2A4AB /* Embed Foundation Extensions */,
 			);
 			buildRules = (
 			);
 			dependencies = (
+				1596FEE90BC6A983151159FD /* PBXTargetDependency */,
 			);
 			name = TextWrapped;
 			packageProductDependencies = (
@@ -296,6 +366,10 @@
 				BuildIndependentTargetsInParallel = YES;
 				LastUpgradeCheck = 1430;
 				TargetAttributes = {
+					07C557D5C4B831CAFBA35EAE = {
+						DevelopmentTeam = J3GLV5WWSZ;
+						ProvisioningStyle = Automatic;
+					};
 					11684EB9C72BB9FC4DD8F70E = {
 						DevelopmentTeam = J3GLV5WWSZ;
 						ProvisioningStyle = Automatic;
@@ -326,6 +400,7 @@
 			targets = (
 				11684EB9C72BB9FC4DD8F70E /* TextWrapped */,
 				F6030996A6766DC8F15E69CF /* TextWrappedMac */,
+				07C557D5C4B831CAFBA35EAE /* TextWrappedMessages */,
 				57F59851796858023DE72B3E /* TextWrappedTests */,
 			);
 		};
@@ -346,6 +421,14 @@
 			buildActionMask = 2147483647;
 			files = (
 				209D0A60E31827D027C375AF /* Assets.xcassets in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		EC2B81D3AEFBC39110B35DF7 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				F34249DE9793FE57349C3306 /* Assets.xcassets in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -422,9 +505,32 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		EDCBFE9E8D59EA9E913ABA9C /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				834A23DF4DD1AE821E17A077 /* ChatMessage.swift in Sources */,
+				3FBC0E9041D690C355D28A20 /* Design.swift in Sources */,
+				FC02D8A83889EBE0F499342B /* Era.swift in Sources */,
+				75E305FA382C0520320B68CD /* Habits.swift in Sources */,
+				1B40AE1E22D563B959DBCFBA /* MessagesViewController.swift in Sources */,
+				1E4464FBAEED07ACE9F21EFA /* MomentCards.swift in Sources */,
+				9810299287A5C5ED27A519C2 /* Moments.swift in Sources */,
+				70DEDBA5C33B3D72CF037A52 /* StoryCards.swift in Sources */,
+				65AACB7350C80AEC62509C6F /* StoryView.swift in Sources */,
+				061EAB848902CA9DE2E4078E /* WrapArchive.swift in Sources */,
+				57115D529D328072CC5E3036 /* WrappedStats.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXSourcesBuildPhase section */
 
 /* Begin PBXTargetDependency section */
+		1596FEE90BC6A983151159FD /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 07C557D5C4B831CAFBA35EAE /* TextWrappedMessages */;
+			targetProxy = 74B61E35597987EC7E5B4D88 /* PBXContainerItemProxy */;
+		};
 		6BC19C16A59A14D646110CEE /* PBXTargetDependency */ = {
 			isa = PBXTargetDependency;
 			target = 11684EB9C72BB9FC4DD8F70E /* TextWrapped */;
@@ -433,6 +539,23 @@
 /* End PBXTargetDependency section */
 
 /* Begin XCBuildConfiguration section */
+		1BF4F5552016983E09920D8F /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = "iMessage App Icon";
+				CODE_SIGN_STYLE = Automatic;
+				INFOPLIST_FILE = MessagesExtension/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = dev.nathancoleman.TextWrapped.Messages;
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Debug;
+		};
 		503518219801E2EB6BF13EC9 /* Debug */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
@@ -471,6 +594,23 @@
 				SDKROOT = macosx;
 			};
 			name = Debug;
+		};
+		94E04577AE638AA8AC8DCA09 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = "iMessage App Icon";
+				CODE_SIGN_STYLE = Automatic;
+				INFOPLIST_FILE = MessagesExtension/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = dev.nathancoleman.TextWrapped.Messages;
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Release;
 		};
 		C73A0E39FC3069B3107E3F1C /* Release */ = {
 			isa = XCBuildConfiguration;
@@ -678,6 +818,15 @@
 			buildConfigurations = (
 				D9424A4A9CDBB0142CFEB1D3 /* Debug */,
 				C73A0E39FC3069B3107E3F1C /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		196BC8C4EB59D0C3DCF92B90 /* Build configuration list for PBXNativeTarget "TextWrappedMessages" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				1BF4F5552016983E09920D8F /* Debug */,
+				94E04577AE638AA8AC8DCA09 /* Release */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Debug;

@@ -75,7 +75,7 @@ final class ContactResolver: @unchecked Sendable {
         #endif
     }
 
-    static var myPhotoURL: URL { URL.documentsDirectory.appending(path: "me.jpg") }
+    static var myPhotoURL: URL { URL.applicationSupportDirectory.appending(path: "me.jpg") }
 
     func name(for handle: String) -> String {
         names[handle] ?? Handle.display(handle)

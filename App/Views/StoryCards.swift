@@ -108,7 +108,7 @@ private struct FirstPhotoCard: View {
 
     var body: some View {
         if let photo = stats.firstPhoto {
-            CardScaffold(palette: palette, eyebrow: "First photo", barTitle: "Photos") {
+            CardScaffold(palette: palette, eyebrow: stats.firstPhotoIsEarliestSaved == true ? "Earliest saved photo" : "First photo", barTitle: "Photos") {
                 Text(Format.longDate(photo.date)).font(era.display(40)).minimumScaleFactor(0.6).fixedSize(horizontal: false, vertical: true).eraEmboss(era).reveal(0.1)
                 EraPhoto(photo: photo, side: 270)
                     .frame(maxWidth: .infinity, alignment: photo.sender == "You" ? .trailing : .leading)

@@ -12,6 +12,8 @@ struct Conversation: Identifiable, Hashable, Sendable {
     var lastDate: Date?
     /// The group photo set in Messages, relative to the Attachments folder.
     var groupPhotoPath: String? = nil
+    /// The phone numbers / emails as Messages stores them, for opening the thread in Messages.
+    var addresses: [String] = []
 
     var isGroup: Bool { handles.count > 1 }
 }
@@ -107,8 +109,11 @@ final class MessagesDatabase: @unchecked Sendable {
         }
 
         var handlesByChat: [Int64: Set<String>] = [:]
+        var addressesByChat: [Int64: Set<String>] = [:]
         try Self.run(db, "SELECT chj.chat_id, h.id FROM chat_handle_join chj JOIN handle h ON h.ROWID = chj.handle_id") { stmt in
-            handlesByChat[sqlite3_column_int64(stmt, 0), default: []].insert(Handle.normalize(Self.string(stmt, 1)))
+            let raw = Self.string(stmt, 1)
+            handlesByChat[sqlite3_column_int64(stmt, 0), default: []].insert(Handle.normalize(raw))
+            addressesByChat[sqlite3_column_int64(stmt, 0), default: []].insert(raw)
         }
 
         // iMessage and SMS threads with the same people are separate chats; merge them.
@@ -124,13 +129,15 @@ final class MessagesDatabase: @unchecked Sendable {
                 existing.messageCount += row.count
                 existing.firstDate = min(existing.firstDate ?? first, first)
                 existing.lastDate = max(existing.lastDate ?? last, last)
+                if existing.addresses.isEmpty { existing.addresses = Array(addressesByChat[chatID] ?? []).sorted() }
                 if existing.groupPhotoPath == nil { existing.groupPhotoPath = groupPhotoGUIDs[chatID].flatMap { attachmentPaths[$0] } }
                 merged[key] = existing
             } else {
                 merged[key] = Conversation(
                     id: key, chatIDs: [chatID], handles: handles, groupName: row.name, title: row.name,
                     messageCount: row.count, firstDate: first, lastDate: last,
-                    groupPhotoPath: groupPhotoGUIDs[chatID].flatMap { attachmentPaths[$0] })
+                    groupPhotoPath: groupPhotoGUIDs[chatID].flatMap { attachmentPaths[$0] },
+                    addresses: Array(addressesByChat[chatID] ?? []).sorted())
             }
         }
         return merged.values.sorted { $0.messageCount > $1.messageCount }

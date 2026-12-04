@@ -1,3 +1,4 @@
+import Contacts
 import Foundation
 import Observation
 
@@ -28,9 +29,22 @@ final class AppModel {
     private let contacts = ContactResolver()
 
     #if os(iOS)
-    nonisolated static var storedURL: URL { URL.documentsDirectory.appending(path: "chat.db") }
-    nonisolated static var storedAttachments: URL { URL.documentsDirectory.appending(path: "Attachments") }
-    nonisolated static var wrapsDirectory: URL { URL.documentsDirectory.appending(path: "Wraps") }
+    // Private files live in Application Support; Documents (visible in the Files app) holds only Wraps.
+    nonisolated static var storedURL: URL { URL.applicationSupportDirectory.appending(path: "chat.db") }
+    nonisolated static var storedAttachments: URL { URL.applicationSupportDirectory.appending(path: "Attachments") }
+
+    /// Moves private files out of Documents, where older versions kept them.
+    nonisolated static func migratePrivateFiles() {
+        let fm = FileManager.default
+        try? fm.createDirectory(at: URL.applicationSupportDirectory, withIntermediateDirectories: true)
+        for name in ["chat.db", "Attachments", "me.jpg"] {
+            let old = URL.documentsDirectory.appending(path: name)
+            let new = URL.applicationSupportDirectory.appending(path: name)
+            if fm.fileExists(atPath: old.path), !fm.fileExists(atPath: new.path) { try? fm.moveItem(at: old, to: new) }
+            if fm.fileExists(atPath: old.path) { try? fm.removeItem(at: old) }
+        }
+    }
+    nonisolated static var wrapsDirectory: URL { WrapLibrary.directory }
     #else
     nonisolated static var storedURL: URL { URL.applicationSupportDirectory.appending(path: "TextWrapped/chat.db") }
     nonisolated static var liveURL: URL { FileManager.default.homeDirectoryForCurrentUser.appending(path: "Library/Messages/chat.db") }
@@ -42,7 +56,12 @@ final class AppModel {
         #if os(macOS)
         remote.start(model: self)
         await refreshLocal()
+        if UserDefaults.standard.bool(forKey: "diagnose") {
+            await writeDiagnostics()
+            exit(0)
+        }
         #else
+        Self.migratePrivateFiles()
         loadSavedWraps()
         remote.connect()
         guard database == nil, FileManager.default.fileExists(atPath: Self.storedURL.path) else { return }
@@ -153,6 +172,40 @@ final class AppModel {
         }
     }
 
+    /// `-diagnose YES`: writes counts only (no names, paths, or text) about photo and contact-photo
+    /// lookups for the five biggest threads to /tmp/textwrapped-diagnostics.txt, then quits.
+    func writeDiagnostics() async {
+        var lines = ["phase: \(phase)", "threads: \(conversations.count)"]
+        let root = attachmentsRoot
+        let fm = FileManager.default
+        if let root {
+            var isDir: ObjCBool = false
+            lines.append("attachments folder exists: \(fm.fileExists(atPath: root.path, isDirectory: &isDir) && isDir.boolValue)")
+            lines.append("attachments folder readable: \((try? fm.contentsOfDirectory(atPath: root.path).count).map { "yes (\($0) entries)" } ?? "no")")
+        } else {
+            lines.append("attachments root: nil")
+        }
+        lines.append("contacts authorized: \(CNContactStore.authorizationStatus(for: .contacts) == .authorized), named handles: \(contacts.names.count)")
+        for (i, c) in conversations.prefix(5).enumerated() {
+            guard let database else { break }
+            let messages = (try? database.messages(in: c)) ?? []
+            let photoPaths = messages.flatMap(\.photos)
+            let existing = photoPaths.filter { p in
+                guard let root else { return false }
+                return fm.fileExists(atPath: root.appending(path: p).path)
+            }
+            let exts = Dictionary(grouping: photoPaths, by: { ($0 as NSString).pathExtension.lowercased() }).mapValues(\.count)
+            let withAttachmentFlag = messages.filter(\.hasAttachment).count
+            var stats = WrappedStats.compute(messages: messages, title: "t", otherName: "o", isGroup: c.isGroup, nameFor: { _ in "x" })
+            let candidates = stats.photos.count
+            stats.resolvePhotos(root: root)
+            let thumbs = c.handles.filter { contacts.thumbnail(for: $0) != nil }.count
+            let photosAvail = c.handles.filter { contacts.photo(for: $0) != nil }.count
+            lines.append("thread \(i + 1): messages \(messages.count), with attachment flag \(withAttachmentFlag), image paths \(photoPaths.count), on disk \(existing.count), extensions \(exts), wrap candidates \(candidates), resolved \(stats.photos.count), years with photo \(stats.chapters.filter { $0.photoPath != nil }.count)/\(stats.chapters.count), firstPhoto \(stats.firstPhoto != nil) earliestSaved \(stats.firstPhotoIsEarliestSaved == true), handles \(c.handles.count), contact ids \(c.handles.filter { contacts.contactIDs[$0] != nil }.count), thumbnails \(thumbs), full photos \(photosAvail), group photo path \(c.groupPhotoPath != nil)")
+        }
+        try? lines.joined(separator: "\n").write(toFile: "/tmp/textwrapped-diagnostics.txt", atomically: true, encoding: .utf8)
+    }
+
     /// Builds a `.textwrap` file with photos embedded, to send to an iPhone.
     func makeWrapFile(_ stats: WrappedStats) async throws -> URL {
         try await Task.detached(priority: .userInitiated) {
@@ -165,6 +218,7 @@ final class AppModel {
 
     #if os(iOS)
     func loadSavedWraps() {
+        WrapLibrary.migrate()
         let urls = (try? FileManager.default.contentsOfDirectory(at: Self.wrapsDirectory, includingPropertiesForKeys: [.contentModificationDateKey])) ?? []
         savedWraps = urls.filter { $0.pathExtension == "textwrap" }.sorted {
             let a = (try? $0.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate) ?? .distantPast
@@ -200,6 +254,17 @@ final class AppModel {
         try data.write(to: url, options: .atomic)
         loadSavedWraps()
         return url
+    }
+
+    /// Saves a wrap built on this phone so it can be replayed and shared from the iMessage app.
+    func keep(_ stats: WrappedStats) async {
+        let data = await Task.detached(priority: .utility) { () -> Data? in
+            var portable = stats
+            portable.embedPhotos()
+            return try? WrapArchive.data(for: portable)
+        }.value
+        guard let data else { return }
+        _ = try? saveWrap(data, named: stats.isGroup ? stats.title : "You & \(stats.otherName)")
     }
 
     func openWrap(_ url: URL) async throws -> WrappedStats {
@@ -258,6 +323,7 @@ final class AppModel {
             var stats = WrappedStats.compute(messages: messages, title: title, otherName: otherName,
                                              isGroup: isGroup, nameFor: contacts.firstName(for:))
             stats.resolvePhotos(root: root)
+            stats.addresses = conversation.addresses.isEmpty ? nil : conversation.addresses
             stats.avatars = [Avatar(name: "You", isMe: true, imageData: contacts.myPhoto())]
                 + conversation.handles.prefix(4).map { Avatar(name: contacts.name(for: $0), isMe: false, imageData: contacts.photo(for: $0)) }
             return stats

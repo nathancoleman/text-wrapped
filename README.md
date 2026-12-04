@@ -33,6 +33,10 @@ Pick a thread and tap through a story of it. It opens with your photo and your f
 
 Everything runs on your own devices. No accounts, no servers, no analytics, no network requests. Contacts are read only to turn phone numbers into names. The imported database is stored in the app's sandbox, excluded from backups, and can be deleted from the thread list menu.
 
+## Photos
+
+Wraps use the photos that are on the device building them. With Messages in iCloud, a Mac often keeps only a small share of a thread's photos locally (the rest download when viewed in Messages), so Text Wrapped ranks every photo and uses the best ones it can open. If the very first photo isn't available, that card says "Earliest saved photo."
+
 ## Picking a thread
 
 Threads show the same photos Messages does: the contact's photo, the group photo set in Messages, or two members' photos for a group without one. Thread lists (iPhone, Mac, and the Mac's list seen from the iPhone) sort by most messages, most recent, longest running, first texted, or name. The choice is remembered.
@@ -48,6 +52,11 @@ The Mac has your whole Messages history (photos included) and does the heavy lif
 Both devices need to be on the same network with Text Wrapped open on the Mac. The QR code holds a random 32-character secret that becomes a TLS pre-shared key, so only a paired iPhone can connect and everything on the wire is encrypted. After 20 failed handshakes the Mac stops listening until you reset pairing. **Reset Pairing** in the same sheet makes a new secret.
 
 ## Sharing with friends
+
+**From Messages:** Text Wrapped has an iMessage app. In any conversation, tap **+**, then **Text Wrapped**, pick a saved wrap, and send the recap card, every card (as photos anyone can see), or the wrap file (plays as a story for friends who have Text Wrapped). iOS doesn't tell apps who a conversation is with, so you pick the wrap.
+
+**Back to the thread:** the speech-bubble button at the top of a story opens that thread in Messages.
+
 
 Every card has a share button that exports it as an image (1080×1920, story-sized) through the system share sheet: Messages, Instagram Stories, Photos, AirDrop. The last card can share the summary or every card at once.
 

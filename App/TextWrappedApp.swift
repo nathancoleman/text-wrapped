@@ -93,7 +93,10 @@ struct RootView: View {
             defer { building = nil }
             do {
                 let stats = try await model.wrapped(for: conversation)
-                if stats.total == 0 { error = "That thread has no messages to recap." } else { story = stats }
+                if stats.total == 0 { error = "That thread has no messages to recap." } else {
+                    story = stats
+                    if conversation.id != DemoThread.conversation.id { Task { await model.keep(stats) } }
+                }
             } catch {
                 self.error = error.localizedDescription
             }

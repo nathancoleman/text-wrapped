@@ -42,3 +42,47 @@ enum WrapArchive {
         return "\(safe).textwrap"
     }
 }
+
+/// Opens a thread in the Messages app.
+enum MessagesLink {
+    static func url(for addresses: [String]) -> URL? {
+        let clean = addresses.map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
+        guard !clean.isEmpty else { return nil }
+        if clean.count == 1 {
+            let allowed = CharacterSet.urlPathAllowed.subtracting(CharacterSet(charactersIn: "/"))
+            return URL(string: "sms:" + (clean[0].addingPercentEncoding(withAllowedCharacters: allowed) ?? clean[0]))
+        }
+        // Group threads: Messages opens (or starts) the conversation with everyone.
+        var c = URLComponents()
+        c.scheme = "sms"
+        c.host = "open"
+        c.queryItems = [URLQueryItem(name: "addresses", value: clean.joined(separator: ","))]
+        return c.url
+    }
+}
+
+/// Saved wraps, in Documents/Wraps: the Files app shows them under On My iPhone › Text Wrapped,
+/// which is where the iMessage app picks them from.
+enum WrapLibrary {
+    static var directory: URL { URL.documentsDirectory.appending(path: "Wraps") }
+
+    static func wraps() -> [URL] {
+        let urls = (try? FileManager.default.contentsOfDirectory(at: directory, includingPropertiesForKeys: [.contentModificationDateKey])) ?? []
+        return urls.filter { $0.pathExtension == "textwrap" }.sorted {
+            let a = (try? $0.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate) ?? .distantPast
+            let b = (try? $1.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate) ?? .distantPast
+            return a > b
+        }
+    }
+
+    /// Older builds briefly used an App Group container; bring anything there back.
+    static func migrate() {
+        let fm = FileManager.default
+        guard let group = fm.containerURL(forSecurityApplicationGroupIdentifier: "group.dev.nathancoleman.TextWrapped")?.appending(path: "Wraps"),
+              let files = try? fm.contentsOfDirectory(at: group, includingPropertiesForKeys: nil) else { return }
+        try? fm.createDirectory(at: directory, withIntermediateDirectories: true)
+        for file in files where !fm.fileExists(atPath: directory.appending(path: file.lastPathComponent).path) {
+            try? fm.moveItem(at: file, to: directory.appending(path: file.lastPathComponent))
+        }
+    }
+}

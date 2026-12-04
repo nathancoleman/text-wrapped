@@ -84,6 +84,7 @@ extension WrappedStats {
 struct StoryView: View {
     let stats: WrappedStats
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.openURL) private var openURL
     @State private var index: Int
     @State private var cardImage: PlatformImage?
 
@@ -124,6 +125,14 @@ struct StoryView: View {
                     HStack(spacing: 6) {
                         Text(chromeLabel(page)).font(.label(12, .heavy)).tracking(2)
                         Spacer()
+                        if let link = stats.addresses.flatMap(MessagesLink.url(for:)) {
+                            Button { openURL(link) } label: {
+                                Image(systemName: "message.fill").font(.system(size: 15, weight: .bold)).padding(8)
+                            }
+                            .buttonStyle(.plain)
+                            .help("Open this thread in Messages")
+                            .accessibilityLabel("Open in Messages")
+                        }
                         if let cardImage {
                             ShareLink(item: Image(platformImage: cardImage), preview: SharePreview("Text Wrapped", image: Image(platformImage: cardImage))) {
                                 Image(systemName: "square.and.arrow.up").font(.system(size: 15, weight: .bold)).padding(8)
@@ -191,6 +200,18 @@ enum StoryRenderer {
             .frame(width: size.width)
             .fixedSize(horizontal: false, vertical: true)
         let renderer = ImageRenderer(content: content)
+        renderer.scale = 3
+        #if os(iOS)
+        return renderer.uiImage
+        #else
+        return renderer.nsImage
+        #endif
+    }
+
+    /// The summary poster on its own, as shared from the last card.
+    static func poster(stats: WrappedStats) -> PlatformImage? {
+        let renderer = ImageRenderer(content: SummaryPoster(stats: stats, palette: StoryPage.summary.palette, animatedBackground: false)
+            .frame(width: size.width).fixedSize(horizontal: false, vertical: true))
         renderer.scale = 3
         #if os(iOS)
         return renderer.uiImage

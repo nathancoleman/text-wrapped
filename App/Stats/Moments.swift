@@ -174,28 +174,30 @@ extension WrappedStats {
                 chapters[i].moment = Moment(message: content[idx], sender: name(content[idx]), reactions: [:], replies: [], score: 0,
                                             before: ctx.before, after: ctx.after)
             }
+            // Every photo of the year, best first: many may be offloaded to iCloud, so resolution
+            // walks down this list until it finds one that's actually on this device.
             chapters[i].photoCandidates = photoCandidates.filter { inYear($0.date) }
                 .sorted { $0.score == $1.score ? $0.date < $1.date : $0.score > $1.score }
-                .prefix(4).map(\.path)
+                .map(\.path)
         }
 
         mostLoved = Self.spread(loved, count: 3, minDays: 30)
         let lovedIDs = Set(mostLoved.map(\.id))
         funniest = Self.spread(funny.filter { !lovedIDs.contains($0.id) }, count: 3, minDays: 14)
 
-        // Best-reacted photos first, then the first photo ever and the first of each year as fallbacks.
-        var seen = Set<String>()
-        var ranked = photoCandidates.filter { $0.score > 0 }.sorted { $0.score > $1.score }
-        var firstOfYear: [Int: PhotoMoment] = [:]
-        for p in photoCandidates {
-            let year = Calendar.current.component(.year, from: p.date)
-            if firstOfYear[year] == nil { firstOfYear[year] = p }
+        // Every photo, ranked: best-reacted first; the rest interleaved across years so a thread with few
+        // reactions still gets photos from its whole history. Resolution keeps the best ones on disk.
+        let reacted = photoCandidates.filter { $0.score > 0 }.sorted { $0.score > $1.score }
+        var byYear: [Int: [PhotoMoment]] = [:]
+        for p in photoCandidates where p.score == 0 { byYear[Calendar.current.component(.year, from: p.date), default: []].append(p) }
+        var interleaved: [PhotoMoment] = []
+        let years = byYear.keys.sorted()
+        var round = 0
+        while interleaved.count < photoCandidates.count - reacted.count {
+            for y in years where round < byYear[y]!.count { interleaved.append(byYear[y]![round]) }
+            round += 1
         }
-        if let first = photoCandidates.first { ranked.append(first) }
-        ranked += firstOfYear.keys.sorted().compactMap { firstOfYear[$0] }
-        let yearPaths = Set(chapters.flatMap(\.photoCandidates))
-        ranked = ranked.filter { seen.insert($0.path).inserted }
-        photos = Array(ranked.prefix(30)) + photoCandidates.filter { yearPaths.contains($0.path) && seen.insert($0.path).inserted }
+        photos = reacted + interleaved
 
         // The big dates.
         var marks: [Milestone] = []
@@ -211,6 +213,7 @@ extension WrappedStats {
         }
         if let firstPhoto = content.first(where: { !$0.photos.isEmpty }) {
             marks.append(Milestone(date: firstPhoto.date, title: "First photo", detail: "from \(name(firstPhoto))", symbol: "photo.fill"))
+            // (The thumbnail on this row shows the earliest photo still on the device if this one was offloaded.)
         }
         if let i = content.firstIndex(where: { TextAnalysis.saysLoveYou(text: $0.text, words: TextAnalysis.words(in: $0.text)) }) {
             let m = content[i]
@@ -243,27 +246,51 @@ extension WrappedStats {
     /// Keeps the photos whose files exist under `root` (iCloud-only attachments are skipped).
     mutating func resolvePhotos(root: URL?, limit: Int = 7) {
         let fm = FileManager.default
-        let resolved = photos.compactMap { photo -> PhotoMoment? in
-            if photo.imageData != nil { return photo }
+        func locate(_ path: String) -> URL? {
             guard let root else { return nil }
-            var p = photo
-            for candidate in [root.appending(path: photo.path), root.appending(path: photo.path + ".jpg")]
-            where fm.fileExists(atPath: candidate.path) {
-                p.url = candidate
-                return p
-            }
-            return nil
+            return [root.appending(path: path), root.appending(path: path + ".jpg")].first { fm.fileExists(atPath: $0.path) }
         }
-        if var first = firstPhoto, first.imageData == nil {
-            first.url = root.flatMap { root in
-                [root.appending(path: first.path), root.appending(path: first.path + ".jpg")].first { fm.fileExists(atPath: $0.path) }
-            }
-            firstPhoto = first.url == nil ? nil : first
+        func usable(_ path: String) -> Bool {
+            !["svg", "heics", "gif"].contains((path as NSString).pathExtension.lowercased())
         }
-        let found = Set(resolved.map(\.path))
-        for i in chapters.indices { chapters[i].photoPath = chapters[i].photoCandidates.first(where: found.contains) }
-        let keepForYears = Set(chapters.compactMap(\.photoPath))
-        photos = resolved.enumerated().filter { $0.offset < limit || keepForYears.contains($0.element.path) }.map(\.element)
+        let byPath = Dictionary(photos.map { ($0.path, $0) }, uniquingKeysWith: { a, _ in a })
+
+        // The best photos that are actually on this device.
+        var kept: [PhotoMoment] = []
+        var keptPaths = Set<String>()
+        for photo in photos where kept.count < limit && usable(photo.path) {
+            if photo.imageData != nil { kept.append(photo); keptPaths.insert(photo.path); continue }
+            if let url = locate(photo.path) {
+                var p = photo; p.url = url
+                kept.append(p); keptPaths.insert(p.path)
+            }
+        }
+        // Each year's best photo on this device.
+        for i in chapters.indices {
+            chapters[i].photoPath = chapters[i].photoCandidates.first { path in
+                guard usable(path) else { return false }
+                if keptPaths.contains(path) { return true }
+                guard let url = locate(path), var p = byPath[path] else { return false }
+                p.url = url
+                kept.append(p); keptPaths.insert(path)
+                return true
+            }
+            chapters[i].photoCandidates = chapters[i].photoPath.map { [$0] } ?? []
+        }
+        // The first photo, or the earliest one still on this device (flagged so the card says so).
+        if let first = firstPhoto, first.imageData == nil {
+            if let url = locate(first.path), usable(first.path) {
+                firstPhoto?.url = url
+                firstPhotoIsEarliestSaved = nil
+            } else if let earliest = photos.filter({ usable($0.path) }).sorted(by: { $0.date < $1.date }).lazy
+                        .compactMap({ p -> PhotoMoment? in locate(p.path).map { var q = p; q.url = $0; return q } }).first {
+                firstPhoto = earliest
+                firstPhotoIsEarliestSaved = true
+            } else {
+                firstPhoto = nil
+            }
+        }
+        photos = kept
     }
 
     /// Embeds downscaled JPEGs so the wrap can travel to another device.

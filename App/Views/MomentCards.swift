@@ -163,7 +163,7 @@ struct MilestonesCard: View {
                         }
                         .padding(.bottom, 16)
                         .padding(.top, 5)
-                        if mark.symbol == "photo.fill", let photo = stats.firstPhoto {
+                        if mark.symbol == "photo.fill", stats.firstPhotoIsEarliestSaved != true, let photo = stats.firstPhoto {
                             Spacer()
                             PhotoView(photo: photo, maxPixel: 300)
                                 .frame(width: 46, height: 46)
