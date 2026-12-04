@@ -2,14 +2,28 @@ import SwiftUI
 
 /// A share button that hands the system share sheet images only: no title, caption, or link text.
 struct PhotoShareButton<Label: View>: View {
-    let images: [PlatformImage]
+    /// Called when tapped, so images are only drawn when someone actually shares.
+    let images: @MainActor () -> [PlatformImage]
     @ViewBuilder var label: Label
     @State private var presenting = false
+    @State private var prepared: [PlatformImage] = []
+
+    init(images: [PlatformImage], @ViewBuilder label: () -> Label) {
+        self.images = { images }
+        self.label = label()
+    }
+
+    init(render: @escaping @MainActor () -> [PlatformImage], @ViewBuilder label: () -> Label) {
+        self.images = render
+        self.label = label()
+    }
 
     var body: some View {
-        Button { presenting = true } label: { label }
-            .background(SharePresenter(isPresented: $presenting, images: images))
-            .disabled(images.isEmpty)
+        Button {
+            prepared = images()
+            presenting = !prepared.isEmpty
+        } label: { label }
+            .background(SharePresenter(isPresented: $presenting, images: prepared))
     }
 }
 

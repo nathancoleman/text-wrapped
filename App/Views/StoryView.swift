@@ -111,7 +111,6 @@ struct StoryPlayer<Page: Hashable, Card: View>: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.openURL) private var openURL
     @State private var index: Int
-    @State private var cardImage: PlatformImage?
 
     init(pages: [Page], startIndex: Int = 0, embedded: Bool = false, era: @escaping (Page) -> Era, label: @escaping (Page) -> String,
          messagesLink: URL? = nil, render: @escaping @MainActor (Page) -> PlatformImage?, @ViewBuilder card: @escaping (Page) -> Card) {
@@ -132,6 +131,7 @@ struct StoryPlayer<Page: Hashable, Card: View>: View {
             ZStack(alignment: .top) {
                 card(page)
                     .id(page)
+                    .zIndex(0)
                     .transition(.asymmetric(insertion: .opacity.combined(with: .scale(scale: 1.04)), removal: .opacity))
                     .contentShape(Rectangle())
                     .onTapGesture { location in
@@ -149,27 +149,26 @@ struct StoryPlayer<Page: Hashable, Card: View>: View {
                                 .frame(height: 3)
                         }
                     }
-                    HStack(spacing: 6) {
+                    HStack(spacing: 0) {
                         Text(label(page)).font(.label(12, .heavy)).tracking(2)
                         Spacer()
                         if let messagesLink {
                             Button { openURL(messagesLink) } label: {
-                                Image(systemName: "message.fill").font(.system(size: 15, weight: .bold)).padding(8)
+                                Image(systemName: "message.fill").font(.system(size: 15, weight: .bold)).frame(width: 44, height: 44).contentShape(Rectangle())
                             }
                             .buttonStyle(.plain)
                             .help("Open this thread in Messages")
                             .accessibilityLabel("Open in Messages")
                         }
-                        if let cardImage {
-                            PhotoShareButton(images: [cardImage]) {
-                                Image(systemName: "square.and.arrow.up").font(.system(size: 15, weight: .bold)).padding(8)
-                            }
-                            .buttonStyle(.plain)
-                            .help("Share this card")
+                        // Drawn only when tapped, so moving between cards never waits on rendering.
+                        PhotoShareButton(render: { render(page).map { [$0] } ?? [] }) {
+                            Image(systemName: "square.and.arrow.up").font(.system(size: 15, weight: .bold)).frame(width: 44, height: 44).contentShape(Rectangle())
                         }
+                        .buttonStyle(.plain)
+                        .help("Share this card")
                         if !embedded {
                             Button { dismiss() } label: {
-                                Image(systemName: "xmark").font(.system(size: 15, weight: .bold)).padding(8)
+                                Image(systemName: "xmark").font(.system(size: 15, weight: .bold)).frame(width: 44, height: 44).contentShape(Rectangle())
                             }
                             .buttonStyle(.plain)
                         }
@@ -177,15 +176,13 @@ struct StoryPlayer<Page: Hashable, Card: View>: View {
                 }
                 .foregroundStyle(chromeInk)
                 .shadow(color: .black.opacity(chromeInk == .white ? 0.25 : 0), radius: 6)
-                .padding(.horizontal, 14)
+                .padding(.leading, 14)
+                .padding(.trailing, 4)
                 .padding(.top, 6)
                 .animation(.easeInOut, value: chromeInk == .white)
+                // Always above the card, even while a new card transitions in.
+                .zIndex(10)
             }
-        }
-        .task(id: index) {
-            cardImage = nil
-            try? await Task.sleep(for: .milliseconds(150))
-            cardImage = render(page)
         }
         #if os(macOS)
         .focusable()

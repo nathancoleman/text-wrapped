@@ -75,13 +75,16 @@ enum RemoteResponse: Codable, Sendable {
 
 /// Length-prefixed JSON frames over an NWConnection.
 enum RemoteFraming {
-    static func send<T: Encodable>(_ value: T, on connection: NWConnection) {
-        let encoder = JSONEncoder()
-        encoder.dateEncodingStrategy = .iso8601
-        guard let body = try? encoder.encode(value) else { return }
-        var length = UInt32(body.count).bigEndian
-        let header = Data(bytes: &length, count: 4)
-        connection.send(content: header + body, completion: .contentProcessed { _ in })
+    /// Encodes off the main thread (thread lists with photos run to megabytes), then sends.
+    static func send<T: Encodable & Sendable>(_ value: T, on connection: NWConnection) {
+        DispatchQueue.global(qos: .userInitiated).async {
+            let encoder = JSONEncoder()
+            encoder.dateEncodingStrategy = .iso8601
+            guard let body = try? encoder.encode(value) else { return }
+            var length = UInt32(body.count).bigEndian
+            let header = Data(bytes: &length, count: 4)
+            connection.send(content: header + body, completion: .contentProcessed { _ in })
+        }
     }
 
     static func receive<T: Decodable>(_ type: T.Type, on connection: NWConnection, handler: @escaping @Sendable (Result<T, Error>) -> Void) {
@@ -93,9 +96,12 @@ enum RemoteFraming {
             connection.receive(minimumIncompleteLength: length, maximumLength: length) { body, _, _, error in
                 if let error { return handler(.failure(error)) }
                 guard let body, body.count == length else { return handler(.failure(URLError(.networkConnectionLost))) }
-                let decoder = JSONDecoder()
-                decoder.dateDecodingStrategy = .iso8601
-                handler(Result { try decoder.decode(T.self, from: body) })
+                // Decode off the main thread so a big thread list never freezes the UI.
+                DispatchQueue.global(qos: .userInitiated).async {
+                    let decoder = JSONDecoder()
+                    decoder.dateDecodingStrategy = .iso8601
+                    handler(Result { try decoder.decode(T.self, from: body) })
+                }
             }
         }
     }
