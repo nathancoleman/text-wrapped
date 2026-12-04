@@ -52,6 +52,8 @@ struct HomeView: View {
                         .reveal(0.15)
                     }
 
+                    // Once a Mac is paired, it does the work: hide the on-phone import and demo paths.
+                    if !model.remote.isPaired {
                     VStack(spacing: 12) {
                         Button { importing = true } label: {
                             Label("Open a wrap or database", systemImage: "tray.and.arrow.down.fill")
@@ -96,6 +98,7 @@ struct HomeView: View {
                     .padding(20)
                     .background(.white.opacity(0.08), in: .rect(cornerRadius: 24))
                     .reveal(0.4)
+                    }
 
                     Label("Everything stays on your own devices. No accounts, no servers, no analytics.", systemImage: "lock.fill")
                         .font(.label(14, .semibold)).opacity(0.8)
