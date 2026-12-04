@@ -6,6 +6,7 @@ import UniformTypeIdentifiers
 struct HomeView: View {
     @Environment(AppModel.self) private var model
     let onDemo: () -> Void
+    let onOpenWrap: (URL, Bool) -> Void
     @State private var importing = false
     @State private var copied = false
 
@@ -30,9 +31,37 @@ struct HomeView: View {
                             .background(.red.opacity(0.35), in: .rect(cornerRadius: 16))
                     }
 
+                    if !model.savedWraps.isEmpty {
+                        VStack(alignment: .leading, spacing: 12) {
+                            Text("Sent from your Mac").font(.label(22, .heavy))
+                            ForEach(model.savedWraps, id: \.self) { url in
+                                Button { onOpenWrap(url, false) } label: { WrapRow(url: url) }
+                                    .buttonStyle(.plain)
+                                    .contextMenu {
+                                        Button("Delete", systemImage: "trash", role: .destructive) { model.deleteWrap(url) }
+                                    }
+                            }
+                        }
+                        .padding(20)
+                        .background(.white.opacity(0.12), in: .rect(cornerRadius: 24))
+                        .reveal(0.15)
+                    }
+
+                    VStack(alignment: .leading, spacing: 18) {
+                        Text("Wrap a thread on your Mac").font(.label(22, .heavy))
+                        Text("Your Mac already has your whole Messages history, photos included. The Mac app does the work and sends the finished recap here.")
+                            .font(.label(16, .medium)).opacity(0.85)
+                        Step(n: 1, text: "Open Text Wrapped on your Mac and pick a thread.")
+                        Step(n: 2, text: "Click Send to iPhone and choose AirDrop (or save it to iCloud Drive).")
+                        Step(n: 3, text: "Open it here. It's saved on this screen to replay any time.")
+                    }
+                    .padding(20)
+                    .background(.white.opacity(0.12), in: .rect(cornerRadius: 24))
+                    .reveal(0.2)
+
                     VStack(spacing: 12) {
                         Button { importing = true } label: {
-                            Label("Import Messages database", systemImage: "tray.and.arrow.down.fill")
+                            Label("Open a wrap or database", systemImage: "tray.and.arrow.down.fill")
                                 .frame(maxWidth: .infinity)
                         }
                         .buttonStyle(PillButtonStyle(filled: true))
@@ -42,37 +71,40 @@ struct HomeView: View {
                         }
                         .buttonStyle(PillButtonStyle(filled: false))
                     }
-                    .reveal(0.2)
-
-                    VStack(alignment: .leading, spacing: 18) {
-                        Text("Getting your messages").font(.label(22, .heavy))
-                        Text("iOS doesn't let apps read Messages, so Text Wrapped reads a copy of the database Messages keeps on your Mac.")
-                            .font(.label(16, .medium)).opacity(0.85)
-
-                        Step(n: 1, text: "On a Mac signed in to Messages in iCloud, give Terminal Full Disk Access (System Settings → Privacy & Security).")
-                        Step(n: 2, text: "Run this in Terminal to save a copy to iCloud Drive:")
-                        Button {
-                            UIPasteboard.general.string = Self.exportCommand
-                            copied = true
-                        } label: {
-                            HStack(alignment: .top) {
-                                Text(Self.exportCommand).font(.system(size: 13, design: .monospaced)).multilineTextAlignment(.leading)
-                                Spacer(minLength: 8)
-                                Image(systemName: copied ? "checkmark" : "doc.on.doc")
-                            }
-                            .padding(14)
-                            .background(.black.opacity(0.35), in: .rect(cornerRadius: 14))
-                        }
-                        .buttonStyle(.plain)
-                        Step(n: 3, text: "Tap Import above and pick chat.db from iCloud Drive.")
-                        Text("No Mac? An unencrypted Finder backup of your iPhone contains the same database as sms.db, which Text Wrapped also reads.")
-                            .font(.label(14, .medium)).opacity(0.7)
-                    }
-                    .padding(20)
-                    .background(.white.opacity(0.12), in: .rect(cornerRadius: 24))
                     .reveal(0.3)
 
-                    Label("Everything stays on this phone. No accounts, no servers, no analytics.", systemImage: "lock.fill")
+                    DisclosureGroup {
+                        VStack(alignment: .leading, spacing: 14) {
+                            Text("You can also wrap threads on this phone from a copy of the Messages database. Photos aren't included this way.")
+                                .font(.label(15, .medium)).opacity(0.85)
+                            Step(n: 1, text: "On your Mac, give Terminal Full Disk Access and run:")
+                            Button {
+                                UIPasteboard.general.string = Self.exportCommand
+                                copied = true
+                            } label: {
+                                HStack(alignment: .top) {
+                                    Text(Self.exportCommand).font(.system(size: 13, design: .monospaced)).multilineTextAlignment(.leading)
+                                    Spacer(minLength: 8)
+                                    Image(systemName: copied ? "checkmark" : "doc.on.doc")
+                                }
+                                .padding(14)
+                                .background(.black.opacity(0.35), in: .rect(cornerRadius: 14))
+                            }
+                            .buttonStyle(.plain)
+                            Step(n: 2, text: "Tap Open above and pick chat.db from iCloud Drive.")
+                            Text("No Mac? An unencrypted Finder backup of your iPhone contains the same database as sms.db.")
+                                .font(.label(14, .medium)).opacity(0.7)
+                        }
+                        .padding(.top, 12)
+                    } label: {
+                        Text("No Mac app? Import the database").font(.label(17, .heavy))
+                    }
+                    .tint(.white)
+                    .padding(20)
+                    .background(.white.opacity(0.08), in: .rect(cornerRadius: 24))
+                    .reveal(0.4)
+
+                    Label("Everything stays on your own devices. No accounts, no servers, no analytics.", systemImage: "lock.fill")
                         .font(.label(14, .semibold)).opacity(0.8)
                         .padding(.bottom, 30)
                 }
@@ -80,8 +112,9 @@ struct HomeView: View {
                 .foregroundStyle(.white)
             }
         }
-        .fileImporter(isPresented: $importing, allowedContentTypes: [.database, .data, .item]) { result in
-            if case .success(let url) = result { Task { await model.importFile(url) } }
+        .fileImporter(isPresented: $importing, allowedContentTypes: [.textWrap, .database, .folder, .data, .item]) { result in
+            guard case .success(let url) = result else { return }
+            if url.pathExtension == "textwrap" { onOpenWrap(url, true) } else { Task { await model.importFile(url) } }
         }
     }
 }

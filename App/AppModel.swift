@@ -16,13 +16,18 @@ final class AppModel {
     var phase: Phase = .empty
     var conversations: [Conversation] = []
     private var database: MessagesDatabase?
+    private var attachmentsRoot: URL?
+    /// iOS: wraps received from the Mac app.
+    var savedWraps: [URL] = []
     private let contacts = ContactResolver()
 
     #if os(iOS)
-    static var storedURL: URL { URL.documentsDirectory.appending(path: "chat.db") }
+    nonisolated static var storedURL: URL { URL.documentsDirectory.appending(path: "chat.db") }
+    nonisolated static var storedAttachments: URL { URL.documentsDirectory.appending(path: "Attachments") }
+    nonisolated static var wrapsDirectory: URL { URL.documentsDirectory.appending(path: "Wraps") }
     #else
-    static var storedURL: URL { URL.applicationSupportDirectory.appending(path: "TextWrapped/chat.db") }
-    static var liveURL: URL { FileManager.default.homeDirectoryForCurrentUser.appending(path: "Library/Messages/chat.db") }
+    nonisolated static var storedURL: URL { URL.applicationSupportDirectory.appending(path: "TextWrapped/chat.db") }
+    nonisolated static var liveURL: URL { FileManager.default.homeDirectoryForCurrentUser.appending(path: "Library/Messages/chat.db") }
     #endif
 
     var hasImport: Bool { database != nil }
@@ -31,6 +36,7 @@ final class AppModel {
         #if os(macOS)
         await refreshLocal()
         #else
+        loadSavedWraps()
         guard database == nil, FileManager.default.fileExists(atPath: Self.storedURL.path) else { return }
         await open(Self.storedURL)
         #endif
@@ -45,7 +51,21 @@ final class AppModel {
                 defer { if scoped { url.stopAccessingSecurityScopedResource() } }
                 let fm = FileManager.default
                 try? fm.removeItem(at: dest)
-                try fm.copyItem(at: url, to: dest)
+                var isDir: ObjCBool = false
+                if fm.fileExists(atPath: url.path, isDirectory: &isDir), isDir.boolValue {
+                    // A folder holding chat.db (or sms.db) and, optionally, its Attachments folder.
+                    guard let db = ["chat.db", "sms.db"].map({ url.appending(path: $0) }).first(where: { fm.fileExists(atPath: $0.path) }) else {
+                        throw MessagesDatabaseError.notMessagesDatabase
+                    }
+                    try fm.copyItem(at: db, to: dest)
+                    #if os(iOS)
+                    try? fm.removeItem(at: Self.storedAttachments)
+                    let attachments = url.appending(path: "Attachments")
+                    if fm.fileExists(atPath: attachments.path) { try fm.copyItem(at: attachments, to: Self.storedAttachments) }
+                    #endif
+                } else {
+                    try fm.copyItem(at: url, to: dest)
+                }
                 var values = URLResourceValues()
                 values.isExcludedFromBackup = true
                 var mutable = dest
@@ -58,8 +78,13 @@ final class AppModel {
         }
     }
 
-    func open(_ url: URL) async {
+    func open(_ url: URL, attachments: URL? = nil) async {
         phase = .loading("Reading your threads…")
+        #if os(iOS)
+        attachmentsRoot = FileManager.default.fileExists(atPath: Self.storedAttachments.path) ? Self.storedAttachments : nil
+        #else
+        attachmentsRoot = attachments
+        #endif
         await contacts.load()
         do {
             let (db, list) = try await Task.detached(priority: .userInitiated) {
@@ -106,10 +131,58 @@ final class AppModel {
                 try? mutable.setResourceValues(values)
             }.value
             database = nil
-            await open(dest)
+            await open(dest, attachments: src.deletingLastPathComponent().appending(path: "Attachments"))
         } catch {
             phase = .failed(error.localizedDescription)
         }
+    }
+
+    /// Builds a `.textwrap` file with photos embedded, to send to an iPhone.
+    func makeWrapFile(_ stats: WrappedStats) async throws -> URL {
+        try await Task.detached(priority: .userInitiated) {
+            var portable = stats
+            portable.embedPhotos()
+            return try WrapArchive.writeTemporary(portable)
+        }.value
+    }
+    #endif
+
+    #if os(iOS)
+    func loadSavedWraps() {
+        let urls = (try? FileManager.default.contentsOfDirectory(at: Self.wrapsDirectory, includingPropertiesForKeys: [.contentModificationDateKey])) ?? []
+        savedWraps = urls.filter { $0.pathExtension == "textwrap" }.sorted {
+            let a = (try? $0.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate) ?? .distantPast
+            let b = (try? $1.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate) ?? .distantPast
+            return a > b
+        }
+    }
+
+    /// Saves a wrap opened from AirDrop, Files, or Messages into the library and returns it.
+    func receiveWrap(_ url: URL) async throws -> WrappedStats {
+        let dir = Self.wrapsDirectory
+        let saved = try await Task.detached(priority: .userInitiated) { () -> URL in
+            let scoped = url.startAccessingSecurityScopedResource()
+            defer { if scoped { url.stopAccessingSecurityScopedResource() } }
+            let fm = FileManager.default
+            try fm.createDirectory(at: dir, withIntermediateDirectories: true)
+            if url.deletingLastPathComponent().standardizedFileURL == dir.standardizedFileURL { return url }
+            let dest = dir.appending(path: url.lastPathComponent)
+            try? fm.removeItem(at: dest)
+            try fm.copyItem(at: url, to: dest)
+            if url.path.contains("/Inbox/") { try? fm.removeItem(at: url) }
+            return dest
+        }.value
+        loadSavedWraps()
+        return try await openWrap(saved)
+    }
+
+    func openWrap(_ url: URL) async throws -> WrappedStats {
+        try await Task.detached(priority: .userInitiated) { try WrapArchive.read(url) }.value
+    }
+
+    func deleteWrap(_ url: URL) {
+        try? FileManager.default.removeItem(at: url)
+        loadSavedWraps()
     }
     #endif
 
@@ -121,16 +194,21 @@ final class AppModel {
 
         if conversation.id == DemoThread.conversation.id {
             return await Task.detached(priority: .userInitiated) {
-                WrappedStats.compute(messages: DemoThread.messages(), title: DemoThread.name, otherName: DemoThread.name,
-                                     isGroup: false, nameFor: { _ in DemoThread.name })
+                var stats = WrappedStats.compute(messages: DemoThread.messages(), title: DemoThread.name, otherName: DemoThread.name,
+                                                 isGroup: false, nameFor: { _ in DemoThread.name })
+                stats.resolvePhotos(root: DemoThread.preparePhotos())
+                return stats
             }.value
         }
 
         guard let database else { throw MessagesDatabaseError.notMessagesDatabase }
+        let root = attachmentsRoot
         return try await Task.detached(priority: .userInitiated) {
             let messages = try database.messages(in: conversation)
-            return WrappedStats.compute(messages: messages, title: title, otherName: otherName,
-                                        isGroup: isGroup, nameFor: contacts.firstName(for:))
+            var stats = WrappedStats.compute(messages: messages, title: title, otherName: otherName,
+                                             isGroup: isGroup, nameFor: contacts.firstName(for:))
+            stats.resolvePhotos(root: root)
+            return stats
         }.value
     }
 

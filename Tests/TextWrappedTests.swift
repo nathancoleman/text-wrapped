@@ -93,7 +93,9 @@ final class StatsTests: XCTestCase {
     func testDemoThreadProducesEveryPage() {
         let s = WrappedStats.compute(messages: DemoThread.messages(), title: "Alex", otherName: "Alex", isGroup: false, nameFor: { _ in "Alex" })
         XCTAssertGreaterThan(s.total, 1000)
-        XCTAssertEqual(s.pages.count, StoryPage.allCases.count)
+        var withPhotos = s
+        withPhotos.resolvePhotos(root: DemoThread.preparePhotos())
+        XCTAssertEqual(withPhotos.pages.count, StoryPage.allCases.count)
     }
 }
 
@@ -183,5 +185,89 @@ final class MessagesDatabaseTests: XCTestCase {
     private func hex(attributed text: String) -> String {
         let bytes = Array("streamtyped".utf8) + [0x84, 0x84, 0x08] + Array("NSString".utf8) + [0x01, 0x94, 0x84, 0x01, 0x2B, UInt8(text.utf8.count)] + Array(text.utf8) + [0x86]
         return bytes.map { String(format: "%02X", $0) }.joined()
+    }
+}
+
+final class MomentsTests: XCTestCase {
+    private func at(_ minutes: Double) -> Date { Date(timeIntervalSinceReferenceDate: 700_000_000 + minutes * 60) }
+    private func m(_ guid: String, _ min: Double, me: Bool, _ text: String, reaction: Reaction? = nil, to: String? = nil, photo: String? = nil) -> ChatMessage {
+        ChatMessage(guid: guid, date: at(min), isFromMe: me, sender: me ? "" : "5551234567", text: text, reaction: reaction,
+                    hasAttachment: photo != nil, reactsTo: to, photos: photo.map { [$0] } ?? [])
+    }
+
+    private func stats(_ messages: [ChatMessage]) -> WrappedStats {
+        WrappedStats.compute(messages: messages, title: "Alex", otherName: "Alex", isGroup: false, nameFor: { _ in "Alex" })
+    }
+
+    func testFindsLovedFunnyPhotosAndMilestones() {
+        let s = stats([
+            m("a", 0, me: false, "hey it's Alex"),
+            m("b", 1, me: true, "hi!"),
+            m("c", 60_000, me: false, "I'm so proud of you, you worked so hard for this"),
+            m("", 60_000.5, me: true, "", reaction: .love, to: "c"),
+            m("d", 120_000, me: true, "the dog stole the whole chicken"),
+            m("e", 120_001, me: false, "HAHAHA"),
+            m("f", 120_002, me: false, "I'm crying 😂"),
+            m("g", 180_000, me: false, "", photo: "ab/cd/IMG_1.HEIC"),
+            m("", 180_001, me: true, "", reaction: .love, to: "g"),
+            m("h", 180_002, me: true, "omg 😍"),
+            m("i", 240_000, me: true, "love you"),
+        ])
+        XCTAssertEqual(s.mostLoved.first?.message.guid, "c")
+        XCTAssertEqual(s.mostLoved.first?.reactionSymbols, "❤️")
+        XCTAssertEqual(s.funniest.first?.message.guid, "d")
+        XCTAssertEqual(s.funniest.first?.replies.map(\.text), ["HAHAHA", "I'm crying 😂"])
+        XCTAssertEqual(s.photos.first?.path, "ab/cd/IMG_1.HEIC")
+        XCTAssertGreaterThan(s.photos.first?.score ?? 0, 0)
+        XCTAssertEqual(s.firstLoveYou?.sender, "You")
+        XCTAssertEqual(s.milestones.first?.title, "First text")
+        XCTAssertTrue(Set(["First photo", "First “love you”", "Your biggest day"]).isSubset(of: Set(s.milestones.map(\.title))))
+        XCTAssertEqual(s.milestones.map(\.date), s.milestones.map(\.date).sorted())
+    }
+
+    func testFallbackReactionMatchesQuotedText() {
+        let s = stats([
+            m("a", 0, me: false, "see you at the airport"),
+            m("", 1, me: true, "see you at the airport", reaction: .love),
+        ])
+        XCTAssertEqual(s.mostLoved.first?.message.guid, "a")
+    }
+
+    func testResolvePhotosKeepsOnlyExistingFiles() throws {
+        let root = FileManager.default.temporaryDirectory.appending(path: "att-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: root.appending(path: "x"), withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+        try Data([1]).write(to: root.appending(path: "x/here.heic.jpg"))
+        var s = WrappedStats()
+        s.photos = ["x/here.heic", "x/gone.heic"].map { PhotoMoment(path: $0, date: Date(), sender: "You", reactions: [:], score: 1) }
+        s.resolvePhotos(root: root)
+        XCTAssertEqual(s.photos.map(\.path), ["x/here.heic"])
+        XCTAssertEqual(s.photos.first?.url?.lastPathComponent, "here.heic.jpg")
+    }
+}
+
+final class WrapArchiveTests: XCTestCase {
+    func testRoundTripCarriesStoryAndPhotos() throws {
+        var s = WrappedStats.compute(messages: DemoThread.messages(), title: "Alex", otherName: "Alex", isGroup: false, nameFor: { _ in "Alex" })
+        s.resolvePhotos(root: DemoThread.preparePhotos())
+        XCTAssertGreaterThanOrEqual(s.photos.count, 3)
+        s.embedPhotos(maxPixel: 400)
+        XCTAssertTrue(s.photos.allSatisfy { $0.imageData != nil })
+
+        let url = try WrapArchive.writeTemporary(s)
+        defer { try? FileManager.default.removeItem(at: url.deletingLastPathComponent()) }
+        XCTAssertEqual(url.lastPathComponent, "You & Alex.textwrap")
+        let back = try WrapArchive.read(url)
+
+        XCTAssertEqual(back.total, s.total)
+        XCTAssertEqual(back.me.medianReply, s.me.medianReply)
+        XCTAssertEqual(back.busiestDay?.count, s.busiestDay?.count)
+        XCTAssertEqual(back.mostLoved.map(\.message.text), s.mostLoved.map(\.message.text))
+        XCTAssertEqual(back.milestones.map(\.title), s.milestones.map(\.title))
+        XCTAssertEqual(back.photos.count, s.photos.count)
+        XCTAssertNil(back.photos.first?.url)
+        XCTAssertNotNil(PhotoLoader.thumbnail(back.photos[0], maxPixel: 200))
+        XCTAssertEqual(back.pages, s.pages)
+        XCTAssertTrue(s.me.replyTimes.isEmpty, "reply times shouldn't be shipped in wraps")
     }
 }

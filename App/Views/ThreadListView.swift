@@ -4,6 +4,7 @@ import SwiftUI
 struct ThreadListView: View {
     @Environment(AppModel.self) private var model
     let onPick: (Conversation) -> Void
+    let onOpenWrap: (URL) -> Void
     @State private var search = ""
     @State private var confirmingReset = false
 
@@ -15,6 +16,17 @@ struct ThreadListView: View {
 
     var body: some View {
         List {
+            if !model.savedWraps.isEmpty, search.isEmpty {
+                Section {
+                    ForEach(model.savedWraps, id: \.self) { url in
+                        Button { onOpenWrap(url) } label: { WrapRow(url: url) }
+                            .listRowBackground(Color.white.opacity(0.06))
+                    }
+                    .onDelete { offsets in offsets.map { model.savedWraps[$0] }.forEach(model.deleteWrap) }
+                } header: {
+                    Text("Sent from your Mac").font(.label(15, .bold)).textCase(nil)
+                }
+            }
             Section {
                 ForEach(filtered) { conversation in
                     Button { onPick(conversation) } label: { ThreadRow(conversation: conversation) }
@@ -85,3 +97,33 @@ struct ThreadRow: View {
         return parts.joined(separator: " · ")
     }
 }
+
+#if os(iOS)
+/// A wrap received from the Mac, named after its thread.
+struct WrapRow: View {
+    let url: URL
+
+    var body: some View {
+        HStack(spacing: 14) {
+            ZStack {
+                Circle().fill(LinearGradient(colors: Palette.electric.colors, startPoint: .topLeading, endPoint: .bottomTrailing))
+                Image(systemName: "gift.fill").font(.system(size: 18, weight: .bold))
+            }
+            .frame(width: 48, height: 48)
+            VStack(alignment: .leading, spacing: 3) {
+                Text(url.deletingPathExtension().lastPathComponent).font(.label(17, .bold)).lineLimit(1)
+                Text(subtitle).font(.label(13, .medium)).foregroundStyle(.secondary)
+            }
+            Spacer()
+            Image(systemName: "play.fill").font(.footnote.bold()).foregroundStyle(.tertiary)
+        }
+        .padding(.vertical, 4)
+        .foregroundStyle(.white)
+    }
+
+    private var subtitle: String {
+        let date = (try? url.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate) ?? Date()
+        return "Wrapped on your Mac · \(date.formatted(.dateTime.month(.abbreviated).day()))"
+    }
+}
+#endif

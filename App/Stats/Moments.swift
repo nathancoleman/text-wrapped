@@ -1,0 +1,231 @@
+import Foundation
+import ImageIO
+import UniformTypeIdentifiers
+
+/// A message worth remembering, with the reactions and replies that made it stand out.
+struct Moment: Identifiable, Sendable, Codable {
+    var message: ChatMessage
+    var sender: String
+    var reactions: [Reaction: Int]
+    /// Replies from the other side that reacted to it (laughs, "omg", "love you too"…).
+    var replies: [ChatMessage]
+    var score: Double
+
+    var id: String { message.guid.isEmpty ? "\(message.date.timeIntervalSince1970)" : message.guid }
+    var reactionSymbols: String { Reaction.allCases.filter { (reactions[$0] ?? 0) > 0 }.map(\.symbol).joined(separator: " ") }
+}
+
+struct PhotoMoment: Identifiable, Sendable, Codable {
+    var path: String
+    var date: Date
+    var sender: String
+    var reactions: [Reaction: Int]
+    var score: Double
+    var caption: String?
+    /// Where the image lives on this device (not stored in wrap files).
+    var url: URL?
+    /// The downscaled image itself, embedded when a wrap is sent from the Mac.
+    var imageData: Data?
+
+    var id: String { path }
+    var reactionSymbols: String { Reaction.allCases.filter { (reactions[$0] ?? 0) > 0 }.map(\.symbol).joined(separator: " ") }
+
+    private enum CodingKeys: String, CodingKey { case path, date, sender, reactions, score, caption, imageData }
+}
+
+struct Milestone: Identifiable, Sendable, Codable {
+    var date: Date
+    var title: String
+    var detail: String
+    var symbol: String
+    var id: String { title }
+}
+
+extension WrappedStats {
+    mutating func findMoments(sorted: [ChatMessage], content: [ChatMessage], nameFor: (String) -> String) {
+        func name(_ m: ChatMessage) -> String { m.isFromMe ? "You" : nameFor(m.sender) }
+
+        // Tapbacks by the message they point at. Older fallback reactions ("Loved “…”") only carry
+        // the quoted text, so match those to the latest message with that text.
+        var reactionsByGUID: [String: [Reaction: Int]] = [:]
+        var latestGUIDForText: [String: String] = [:]
+        for m in sorted {
+            if let r = m.reaction {
+                guard let target = m.reactsTo ?? latestGUIDForText[m.text] else { continue }
+                reactionsByGUID[target, default: [:]][r, default: 0] += 1
+            } else if !m.guid.isEmpty, !m.text.isEmpty {
+                latestGUIDForText[m.text] = m.guid
+            }
+        }
+
+        var loved: [Moment] = []
+        var funny: [Moment] = []
+        var photoCandidates: [PhotoMoment] = []
+
+        for (i, m) in content.enumerated() {
+            let r = m.guid.isEmpty ? [:] : reactionsByGUID[m.guid] ?? [:]
+            let love = Double(r[.love] ?? 0), laugh = Double(r[.laugh] ?? 0)
+            let emphasis = Double(r[.emphasize] ?? 0), like = Double(r[.like] ?? 0)
+
+            var laughReplies: [ChatMessage] = []
+            var warmReplies: [ChatMessage] = []
+            var wowReplies: [ChatMessage] = []
+            var j = i + 1
+            while j < content.count, j <= i + 4 {
+                let next = content[j]
+                if next.date.timeIntervalSince(m.date) > 300 { break }
+                if next.isFromMe != m.isFromMe || next.sender != m.sender, !next.text.isEmpty {
+                    let words = TextAnalysis.words(in: next.text)
+                    if TextAnalysis.laughCount(text: next.text, words: words) > 0 { laughReplies.append(next) }
+                    if TextAnalysis.isWarm(text: next.text, words: words) { warmReplies.append(next) }
+                    if TextAnalysis.isWow(text: next.text, words: words) { wowReplies.append(next) }
+                }
+                j += 1
+            }
+
+            if !m.photos.isEmpty {
+                let score = love * 3 + laugh * 2 + emphasis * 2 + like + Double(wowReplies.count) * 2
+                    + Double(warmReplies.count) * 1.5 + Double(laughReplies.count)
+                for path in m.photos {
+                    photoCandidates.append(PhotoMoment(path: path, date: m.date, sender: name(m), reactions: r, score: score,
+                                                       caption: m.text.isEmpty ? nil : m.text))
+                }
+            }
+
+            guard m.text.count >= 12 else { continue }
+            let words = TextAnalysis.words(in: m.text)
+            let heartfelt = TextAnalysis.isWarm(text: m.text, words: words)
+            // Short texts ("night!") get warm replies all the time; favor substance.
+            let lovedScore = love * 3 + emphasis * 2.5 + like + (warmReplies.isEmpty ? 0 : 2)
+                + (heartfelt ? 1 : 0) + min(Double(m.text.count) / 60, 3)
+            if m.text.count >= 20 || love + emphasis >= 2,
+               love + emphasis + like > 0 || !warmReplies.isEmpty || (heartfelt && m.text.count >= 160) {
+                loved.append(Moment(message: m, sender: name(m), reactions: r, replies: Array(warmReplies.prefix(2)), score: lovedScore))
+            }
+            let laughs = laugh * 2.5 + Double(laughReplies.count) * 1.5 + emphasis * 0.5
+            let funnyScore = laughs + min(Double(m.text.count) / 80, 1.5)
+            if laughs >= 2.5, !heartfelt, TextAnalysis.laughCount(text: m.text, words: words) == 0 {
+                funny.append(Moment(message: m, sender: name(m), reactions: r, replies: Array(laughReplies.prefix(2)), score: funnyScore))
+            }
+        }
+
+        mostLoved = Self.spread(loved, count: 3, minDays: 30)
+        let lovedIDs = Set(mostLoved.map(\.id))
+        funniest = Self.spread(funny.filter { !lovedIDs.contains($0.id) }, count: 3, minDays: 14)
+
+        // Best-reacted photos first, then the first photo ever and the first of each year as fallbacks.
+        var seen = Set<String>()
+        var ranked = photoCandidates.filter { $0.score > 0 }.sorted { $0.score > $1.score }
+        var firstOfYear: [Int: PhotoMoment] = [:]
+        for p in photoCandidates {
+            let year = Calendar.current.component(.year, from: p.date)
+            if firstOfYear[year] == nil { firstOfYear[year] = p }
+        }
+        if let first = photoCandidates.first { ranked.append(first) }
+        ranked += firstOfYear.keys.sorted().compactMap { firstOfYear[$0] }
+        photos = ranked.filter { seen.insert($0.path).inserted }.prefix(30).map { $0 }
+
+        // The big dates.
+        var marks: [Milestone] = []
+        if let first = content.first {
+            marks.append(Milestone(date: first.date, title: "First text", detail: "\(name(first)) reached out", symbol: "bubble.left.fill"))
+        }
+        if let firstPhoto = content.first(where: { !$0.photos.isEmpty }) {
+            marks.append(Milestone(date: firstPhoto.date, title: "First photo", detail: "from \(name(firstPhoto))", symbol: "photo.fill"))
+        }
+        if let i = content.firstIndex(where: { TextAnalysis.saysLoveYou(text: $0.text, words: TextAnalysis.words(in: $0.text)) }) {
+            let m = content[i]
+            firstLoveYou = Moment(message: m, sender: name(m), reactions: [:], replies: [], score: 0)
+            marks.append(Milestone(date: m.date, title: "First “love you”", detail: "\(name(m)) said it first", symbol: "heart.fill"))
+        }
+        for n in [250_000, 100_000, 50_000, 10_000, 1_000] where content.count >= n {
+            if marks.filter({ $0.symbol == "number" }).count >= 2 { break }
+            marks.append(Milestone(date: content[n - 1].date, title: "Message #\(n.formatted())", detail: "sent by \(name(content[n - 1]))", symbol: "number"))
+        }
+        if let day = busiestDay {
+            marks.append(Milestone(date: day.date, title: "Your biggest day", detail: "\(day.count.formatted()) messages", symbol: "flame.fill"))
+        }
+        if silenceDays >= 14, let silence = longestSilence {
+            marks.append(Milestone(date: silence.to, title: "Back in touch", detail: "after \(silenceDays) quiet days", symbol: "arrow.uturn.left"))
+        }
+        milestones = marks.sorted { $0.date < $1.date }
+    }
+
+    /// The top-scoring moments, skipping ones too close in time to an earlier pick.
+    private static func spread(_ moments: [Moment], count: Int, minDays: Double) -> [Moment] {
+        var picks: [Moment] = []
+        for m in moments.sorted(by: { $0.score > $1.score }) {
+            guard picks.count < count else { break }
+            if picks.allSatisfy({ abs($0.message.date.timeIntervalSince(m.message.date)) > minDays * 86_400 }) { picks.append(m) }
+        }
+        return picks.sorted { $0.message.date < $1.message.date }
+    }
+
+    /// Keeps the photos whose files exist under `root` (iCloud-only attachments are skipped).
+    mutating func resolvePhotos(root: URL?, limit: Int = 7) {
+        let fm = FileManager.default
+        photos = Array(photos.lazy.compactMap { photo -> PhotoMoment? in
+            if photo.imageData != nil { return photo }
+            guard let root else { return nil }
+            var p = photo
+            for candidate in [root.appending(path: photo.path), root.appending(path: photo.path + ".jpg")]
+            where fm.fileExists(atPath: candidate.path) {
+                p.url = candidate
+                return p
+            }
+            return nil
+        }.prefix(limit))
+    }
+
+    /// Embeds downscaled JPEGs so the wrap can travel to another device.
+    mutating func embedPhotos(maxPixel: Int = 1600) {
+        photos = photos.compactMap { photo in
+            var p = photo
+            if p.imageData == nil, let url = p.url { p.imageData = PhotoLoader.jpegData(url, maxPixel: maxPixel) }
+            return p.imageData == nil ? nil : p
+        }
+    }
+}
+
+enum PhotoLoader {
+    static func thumbnail(source: CGImageSource, maxPixel: Int) -> CGImage? {
+        let options = [
+            kCGImageSourceCreateThumbnailFromImageAlways: true,
+            kCGImageSourceCreateThumbnailWithTransform: true,
+            kCGImageSourceThumbnailMaxPixelSize: maxPixel,
+        ] as CFDictionary
+        return CGImageSourceCreateThumbnailAtIndex(source, 0, options)
+    }
+
+    static func thumbnail(_ photo: PhotoMoment, maxPixel: Int) -> CGImage? {
+        let source: CGImageSource?
+        if let data = photo.imageData { source = CGImageSourceCreateWithData(data as CFData, nil) }
+        else if let url = photo.url { source = CGImageSourceCreateWithURL(url as CFURL, nil) }
+        else { source = nil }
+        return source.flatMap { thumbnail(source: $0, maxPixel: maxPixel) }
+    }
+
+    static func jpegData(_ url: URL, maxPixel: Int) -> Data? {
+        guard let source = CGImageSourceCreateWithURL(url as CFURL, nil),
+              let image = thumbnail(source: source, maxPixel: maxPixel) else { return nil }
+        let data = NSMutableData()
+        guard let dest = CGImageDestinationCreateWithData(data, UTType.jpeg.identifier as CFString, 1, nil) else { return nil }
+        CGImageDestinationAddImage(dest, image, [kCGImageDestinationLossyCompressionQuality: 0.72] as CFDictionary)
+        return CGImageDestinationFinalize(dest) ? data as Data : nil
+    }
+}
+
+extension TextAnalysis {
+    static func isWarm(text: String, words: [String]) -> Bool {
+        let set = Set(words)
+        return saysLoveYou(text: text, words: words)
+            || !set.isDisjoint(with: ["proud", "miss", "thank", "thanks", "grateful", "aww", "awww", "sweet", "remember", "means", "lucky"])
+            || text.contains("❤️") || text.contains("🥹") || text.contains("🥰") || text.contains("😭")
+    }
+
+    static func isWow(text: String, words: [String]) -> Bool {
+        let set = Set(words)
+        return !set.isDisjoint(with: ["omg", "wow", "cute", "gorgeous", "beautiful", "stunning", "amazing", "obsessed", "adorable"])
+            || text.contains("😍") || text.contains("🤩")
+    }
+}

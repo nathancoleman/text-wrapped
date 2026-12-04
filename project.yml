@@ -34,6 +34,19 @@ targets:
           - UIInterfaceOrientationPortrait
         ITSAppUsesNonExemptEncryption: false
         NSContactsUsageDescription: Text Wrapped matches phone numbers and emails in your Messages database to names. Contacts never leave your phone.
+        LSSupportsOpeningDocumentsInPlace: false
+        UTExportedTypeDeclarations: &wraptype
+          - UTTypeIdentifier: dev.nathancoleman.textwrap
+            UTTypeDescription: Text Wrapped recap
+            UTTypeConformsTo: [public.data, public.content]
+            UTTypeTagSpecification:
+              public.filename-extension: [textwrap]
+              public.mime-type: [application/x-textwrap]
+        CFBundleDocumentTypes:
+          - CFBundleTypeName: Text Wrapped recap
+            CFBundleTypeRole: Viewer
+            LSHandlerRank: Owner
+            LSItemContentTypes: [dev.nathancoleman.textwrap]
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: dev.nathancoleman.TextWrapped
@@ -60,6 +73,7 @@ targets:
         LSApplicationCategoryType: public.app-category.lifestyle
         NSHumanReadableCopyright: Copyright © 2026 Nathan Coleman. MIT License.
         NSContactsUsageDescription: Text Wrapped matches phone numbers and emails in your Messages history to names. Contacts never leave your Mac.
+        UTExportedTypeDeclarations: *wraptype
     entitlements:
       path: Mac/TextWrapped.entitlements
       properties:

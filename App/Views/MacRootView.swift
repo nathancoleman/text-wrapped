@@ -11,6 +11,7 @@ struct MacRootView: View {
     @State private var buildError: String?
     @State private var search = ""
     @State private var importing = false
+    @State private var wrapURL: URL?
 
     private var threads: [Conversation] {
         let base = model.conversations.filter { $0.messageCount >= 10 }
@@ -42,6 +43,11 @@ struct MacRootView: View {
             detail
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .background(Color(hex: 0x0B0820))
+                .toolbar {
+                    if stats != nil {
+                        ToolbarItem(placement: .primaryAction) { sendButton }
+                    }
+                }
         }
         .navigationTitle("Text Wrapped")
         .task {
@@ -80,8 +86,41 @@ struct MacRootView: View {
         }
     }
 
+    @ViewBuilder private var sendButton: some View {
+        if let wrapURL {
+            Menu {
+                Button("AirDrop…", systemImage: "airplayaudio") { airDrop(wrapURL) }
+                Button("Save to iCloud Drive…", systemImage: "icloud.and.arrow.up") { save(wrapURL) }
+                ShareLink("Other Ways…", item: wrapURL)
+            } label: {
+                Label("Send to iPhone", systemImage: "iphone.and.arrow.forward")
+            } primaryAction: {
+                airDrop(wrapURL)
+            }
+            .help("Send this recap to your iPhone. Your phone just plays it.")
+        } else {
+            ProgressView().controlSize(.small).help("Packing the recap…")
+        }
+    }
+
+    private func airDrop(_ url: URL) {
+        NSSharingService(named: .sendViaAirDrop)?.perform(withItems: [url])
+    }
+
+    private func save(_ url: URL) {
+        let panel = NSSavePanel()
+        panel.nameFieldStringValue = url.lastPathComponent
+        panel.allowedContentTypes = [.textWrap]
+        let iCloud = FileManager.default.homeDirectoryForCurrentUser.appending(path: "Library/Mobile Documents/com~apple~CloudDocs")
+        if FileManager.default.fileExists(atPath: iCloud.path) { panel.directoryURL = iCloud }
+        guard panel.runModal() == .OK, let dest = panel.url else { return }
+        try? FileManager.default.removeItem(at: dest)
+        try? FileManager.default.copyItem(at: url, to: dest)
+    }
+
     private func build(_ id: Conversation.ID?) {
         stats = nil
+        wrapURL = nil
         buildError = nil
         guard let id else { return }
         let conversation = id == DemoThread.conversation.id ? DemoThread.conversation : model.conversations.first { $0.id == id }
@@ -92,7 +131,14 @@ struct MacRootView: View {
             do {
                 let result = try await model.wrapped(for: conversation)
                 guard selection == id else { return }
-                if result.total == 0 { buildError = "That thread has no messages to recap." } else { stats = result }
+                if result.total == 0 {
+                    buildError = "That thread has no messages to recap."
+                } else {
+                    stats = result
+                    building = nil
+                    let url = try await model.makeWrapFile(result)
+                    if selection == id { wrapURL = url }
+                }
             } catch {
                 if selection == id { buildError = error.localizedDescription }
             }

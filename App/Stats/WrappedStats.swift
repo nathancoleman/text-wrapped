@@ -1,13 +1,17 @@
 import Foundation
 
-struct Ranked: Identifiable, Hashable, Sendable {
+struct Ranked: Identifiable, Hashable, Sendable, Codable {
     let label: String
     let count: Int
     var id: String { label }
 }
 
-struct WrappedStats: Identifiable, Sendable {
-    struct Side: Sendable {
+struct DayCount: Sendable, Codable { var date: Date; var count: Int }
+struct Streak: Sendable, Codable { var start: Date; var days: Int }
+struct Span: Sendable, Codable { var from: Date; var to: Date }
+
+struct WrappedStats: Identifiable, Sendable, Codable {
+    struct Side: Sendable, Codable {
         var messages = 0
         var words = 0
         var starters = 0
@@ -17,17 +21,15 @@ struct WrappedStats: Identifiable, Sendable {
         var attachments = 0
         var lateNight = 0
         var reactions: [Reaction: Int] = [:]
+        /// Only used while computing; cleared so it isn't written into wrap files.
         var replyTimes: [TimeInterval] = []
+        var medianReply: TimeInterval?
         var signatureWords: [String] = []
 
         var reactionTotal: Int { reactions.values.reduce(0, +) }
-        var medianReply: TimeInterval? {
-            guard !replyTimes.isEmpty else { return nil }
-            return replyTimes.sorted()[replyTimes.count / 2]
-        }
     }
 
-    let id = UUID()
+    var id = UUID()
     var title = ""
     var otherName = ""
     var isGroup = false
@@ -40,16 +42,21 @@ struct WrappedStats: Identifiable, Sendable {
     var lastDate: Date?
     var activeDays = 0
     var spanDays = 1
-    var busiestDay: (date: Date, count: Int)?
-    var busiestMonth: (date: Date, count: Int)?
+    var busiestDay: DayCount?
+    var busiestMonth: DayCount?
     var perYear: [Ranked] = []
     var hours = Array(repeating: 0, count: 24)
     var weekdays = Array(repeating: 0, count: 7)
-    var longestStreak: (start: Date, days: Int)?
-    var longestSilence: (from: Date, to: Date)?
+    var longestStreak: Streak?
+    var longestSilence: Span?
     var topWords: [Ranked] = []
     var topEmojis: [Ranked] = []
     var longestMessage: ChatMessage?
+    var mostLoved: [Moment] = []
+    var funniest: [Moment] = []
+    var photos: [PhotoMoment] = []
+    var milestones: [Milestone] = []
+    var firstLoveYou: Moment?
 
     var peakHour: Int { hours.indices.max { hours[$0] < hours[$1] } ?? 0 }
     var peakWeekday: Int { weekdays.indices.max { weekdays[$0] < weekdays[$1] } ?? 0 }
@@ -121,7 +128,7 @@ extension WrappedStats {
                 if gap > 6 * 3600 { side.starters += 1 }
                 if gap > maxGap {
                     maxGap = gap
-                    stats.longestSilence = (p.date, m.date)
+                    stats.longestSilence = Span(from: p.date, to: m.date)
                 }
                 if p.isFromMe != m.isFromMe, gap < 12 * 3600 { side.replyTimes.append(gap) }
             } else {
@@ -151,8 +158,8 @@ extension WrappedStats {
         let days = dayCounts.keys.sorted()
         stats.activeDays = days.count
         stats.spanDays = (calendar.dateComponents([.day], from: days.first!, to: days.last!).day ?? 0) + 1
-        if let best = dayCounts.max(by: { $0.value < $1.value }) { stats.busiestDay = (best.key, best.value) }
-        if let best = monthCounts.max(by: { $0.value < $1.value }) { stats.busiestMonth = (best.key, best.value) }
+        if let best = dayCounts.max(by: { $0.value < $1.value }) { stats.busiestDay = DayCount(date: best.key, count: best.value) }
+        if let best = monthCounts.max(by: { $0.value < $1.value }) { stats.busiestMonth = DayCount(date: best.key, count: best.value) }
         stats.perYear = yearCounts.sorted { $0.key < $1.key }.map { Ranked(label: String($0.key), count: $0.value) }
 
         var run = 0, runStart = days.first!, best: (Date, Int) = (days.first!, 0)
@@ -167,7 +174,7 @@ extension WrappedStats {
             if run > best.1 { best = (runStart, run) }
             prevDay = d
         }
-        stats.longestStreak = best
+        stats.longestStreak = Streak(start: best.0, days: best.1)
 
         stats.topWords = Self.top(allWords, 8)
         stats.topEmojis = Self.top(emojis, 5)
@@ -176,6 +183,13 @@ extension WrappedStats {
         stats.leaderboard = senderCounts
             .map { Ranked(label: $0.key.isEmpty ? "You" : nameFor($0.key), count: $0.value) }
             .sorted { $0.count > $1.count }
+
+        for keyPath in [\WrappedStats.me, \WrappedStats.them] {
+            let times = stats[keyPath: keyPath].replyTimes.sorted()
+            stats[keyPath: keyPath].medianReply = times.isEmpty ? nil : times[times.count / 2]
+            stats[keyPath: keyPath].replyTimes = []
+        }
+        stats.findMoments(sorted: sorted, content: content, nameFor: nameFor)
         return stats
     }
 

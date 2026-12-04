@@ -4,9 +4,15 @@ A Wrapped-style recap of your entire Messages thread with one person (or group c
 
 ![Text Wrapped screenshots](docs/screenshots.jpg)
 
+![Memorable moments](docs/moments.jpg)
+
 Pick a thread and tap through a story of it:
 
 - Where it started: the date and the first text
+- The big dates: first photo, first "love you" (and who said it first), message #10,000, back in touch after a quiet spell
+- Messages that landed: the texts that got hearts and warm replies
+- Funniest moment, with the replies it got
+- Most loved photo and a grid of photos worth keeping
 - Total messages, and who sends more
 - Who reaches out first, and who replies faster
 - Your biggest day and busiest month
@@ -19,13 +25,19 @@ Pick a thread and tap through a story of it:
 
 ## Privacy
 
-Everything runs on your phone. No accounts, no servers, no analytics, no network requests. Contacts are read only to turn phone numbers into names. The imported database is stored in the app's sandbox, excluded from backups, and can be deleted from the thread list menu.
+Everything runs on your own devices. No accounts, no servers, no analytics, no network requests. Contacts are read only to turn phone numbers into names. The imported database is stored in the app's sandbox, excluded from backups, and can be deleted from the thread list menu.
+
+## Send a wrap from your Mac to your iPhone
+
+The best way to use it: the Mac does the work, the phone plays the result. Pick a thread in the Mac app and click **Send to iPhone** (AirDrop, or save to iCloud Drive). That makes a small `.textwrap` file holding the finished recap and the chosen photos, downscaled. Open it on the iPhone and it plays right away; received wraps stay on the home screen to replay.
+
+A `.textwrap` file is JSON (`WrapFile` in `App/Data/WrapArchive.swift`). It holds the recap's numbers and the handful of messages and photos the story shows, not the whole thread.
 
 ## Mac
 
 The Mac app reads your Messages history directly, with no export step. On first launch it asks for **Full Disk Access** (System Settings → Privacy & Security → Full Disk Access → Text Wrapped), which macOS requires for anything that reads `~/Library/Messages`. It takes a private snapshot of `chat.db` with SQLite's backup API, so it never touches the live database. Pick a thread in the sidebar and use ← → or click to move through the story. ⌘R reloads.
 
-## Getting your messages onto iPhone
+## Wrapping on the iPhone without the Mac app
 
 iOS doesn't let apps read Messages, so Text Wrapped reads a copy of the Messages database.
 
@@ -58,7 +70,7 @@ xcodebuild test -project TextWrapped.xcodeproj -scheme TextWrapped -destination 
 
 - `MessagesDatabase` opens the file read-only (`immutable=1`, so WAL-mode copies work without their `-wal`/`-shm` files), lists chats, and merges iMessage and SMS threads with the same person.
 - Newer macOS versions often leave `message.text` empty and store the text in `attributedBody`, a typedstream-archived `NSAttributedString`. `AttributedBodyDecoder` pulls the string out.
-- `WrappedStats` computes everything in one pass over the thread.
+- `WrappedStats` computes everything in one pass over the thread. `Moments.swift` picks the memorable messages and photos: tapbacks are matched to the message they point at (`associated_message_guid`), and replies in the next few minutes count too (laughs for funny, "omg"/😍 for photos, "love you too"/🥹 for heartfelt).
 - Launch with `-demoPage N` to open page N of the demo directly (handy for screenshots).
 
 ## License

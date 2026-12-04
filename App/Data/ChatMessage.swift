@@ -1,7 +1,7 @@
 import Foundation
 
 /// A tapback reaction (associated_message_type 2000–2006 in chat.db).
-enum Reaction: Int, CaseIterable, Sendable {
+enum Reaction: Int, CaseIterable, Sendable, Codable {
     case love = 2000, like, dislike, laugh, emphasize, question, emoji
 
     var symbol: String {
@@ -24,9 +24,16 @@ enum Reaction: Int, CaseIterable, Sendable {
         ]
         return prefixes.first { text.hasPrefix($0.0) }?.1
     }
+
+    /// The quoted text inside a fallback reaction, e.g. `Loved “see you soon”` → `see you soon`.
+    static func quotedText(_ text: String) -> String? {
+        guard let open = text.firstIndex(of: "“"), let close = text.lastIndex(of: "”"), open < close else { return nil }
+        return String(text[text.index(after: open)..<close])
+    }
 }
 
-struct ChatMessage: Sendable, Hashable {
+struct ChatMessage: Sendable, Hashable, Codable {
+    var guid = ""
     let date: Date
     let isFromMe: Bool
     /// Normalized handle of the sender (empty when `isFromMe`).
@@ -34,6 +41,10 @@ struct ChatMessage: Sendable, Hashable {
     let text: String
     let reaction: Reaction?
     let hasAttachment: Bool
+    /// For tapbacks: the guid of the message reacted to.
+    var reactsTo: String?
+    /// Attachment paths (relative to the Attachments folder) of images in this message.
+    var photos: [String] = []
 }
 
 enum Handle {

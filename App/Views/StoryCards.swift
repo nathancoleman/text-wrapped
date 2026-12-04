@@ -10,6 +10,11 @@ struct StoryCard: View {
         switch page {
         case .intro: IntroCard(stats: stats, palette: p)
         case .firstMessage: FirstMessageCard(stats: stats, palette: p)
+        case .milestones: MilestonesCard(stats: stats, palette: p)
+        case .lovedMessages: LovedMessagesCard(stats: stats, palette: p)
+        case .topPhoto: TopPhotoCard(stats: stats, palette: p)
+        case .funniest: FunniestCard(stats: stats, palette: p)
+        case .photos: PhotosCard(stats: stats, palette: p)
         case .total: TotalCard(stats: stats, palette: p)
         case .split: SplitCard(stats: stats, palette: p)
         case .starter: StarterCard(stats: stats, palette: p)
@@ -66,19 +71,8 @@ private struct FirstMessageCard: View {
         CardScaffold(palette: palette, eyebrow: "Where it started") {
             if let first = stats.firstMessage {
                 Text(Format.longDate(first.date)).font(.display(44)).minimumScaleFactor(0.6).lineLimit(2).reveal(0.15)
-                VStack(alignment: first.isFromMe ? .trailing : .leading, spacing: 6) {
-                    Text(first.text)
-                        .font(.system(size: 19, weight: .regular))
-                        .lineLimit(6)
-                        .padding(.horizontal, 16)
-                        .padding(.vertical, 11)
-                        .foregroundStyle(first.isFromMe ? .white : .black)
-                        .background(first.isFromMe ? Color(hex: 0x0A84FF) : Color(hex: 0xE9E9EB), in: .rect(cornerRadius: 20))
-                    Text(stats.firstMessageSender + " · " + first.date.formatted(date: .omitted, time: .shortened))
-                        .font(.label(13, .semibold)).opacity(0.7)
-                }
-                .frame(maxWidth: .infinity, alignment: first.isFromMe ? .trailing : .leading)
-                .reveal(0.5)
+                MessageBubble(message: first, caption: stats.firstMessageSender + " · " + first.date.formatted(date: .omitted, time: .shortened), size: 19)
+                    .reveal(0.5)
                 Text("The first text of \(stats.total.formatted()).").font(.label(20, .semibold)).reveal(0.9)
             }
         }
@@ -461,6 +455,10 @@ private struct LoveCard: View {
                  ? "You said it \(stats.me.loveYous.formatted()) times."
                  : "You: \(stats.me.loveYous.formatted()). \(stats.otherName): \(stats.them.loveYous.formatted()).")
                 .font(.label(20, .semibold)).opacity(0.85).reveal(0.9)
+            if let first = stats.firstLoveYou {
+                Text("\(first.sender == "You" ? "You" : first.sender) said it first, on \(Format.longDate(first.message.date)).")
+                    .font(.label(17, .bold)).opacity(0.75).reveal(1.2)
+            }
         }
         .onAppear { beat = true }
     }
@@ -558,6 +556,13 @@ struct SummaryPoster: View {
                     Stat(label: "Top word", value: stats.topWords.first?.label ?? "—")
                 }
                 Spacer(minLength: 0)
+                if let loved = stats.mostLoved.max(by: { $0.score < $1.score }) {
+                    VStack(alignment: .leading, spacing: 6) {
+                        Text("MOST LOVED TEXT").font(.label(11, .heavy)).tracking(1).opacity(0.7)
+                        Text("“\(loved.message.text)”").font(.label(16, .bold)).lineLimit(4)
+                    }
+                    Spacer(minLength: 0)
+                }
                 Text(splitLine).font(.label(15, .bold)).opacity(0.85)
             }
             .padding(26)

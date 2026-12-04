@@ -32,6 +32,7 @@ enum MessagesDatabaseError: LocalizedError {
 final class MessagesDatabase: @unchecked Sendable {
     private var db: OpaquePointer?
     private let messageColumns: Set<String>
+    private let hasAttachmentTables: Bool
 
     init(url: URL) throws {
         let path = url.path(percentEncoded: true)
@@ -58,6 +59,7 @@ final class MessagesDatabase: @unchecked Sendable {
             throw MessagesDatabaseError.notMessagesDatabase
         }
         messageColumns = columns
+        hasAttachmentTables = tables.contains("attachment") && tables.contains("message_attachment_join")
     }
 
     deinit { sqlite3_close(db) }
@@ -112,9 +114,12 @@ final class MessagesDatabase: @unchecked Sendable {
         let assoc = messageColumns.contains("associated_message_type") ? "m.associated_message_type" : "0"
         let itemType = messageColumns.contains("item_type") ? "m.item_type" : "0"
         let attach = messageColumns.contains("cache_has_attachments") ? "m.cache_has_attachments" : "0"
+        let guid = messageColumns.contains("guid") ? "IFNULL(m.guid, '')" : "''"
+        let assocGUID = messageColumns.contains("associated_message_guid") ? "IFNULL(m.associated_message_guid, '')" : "''"
         let placeholders = conversation.chatIDs.map { _ in "?" }.joined(separator: ",")
+        let photosByMessage = try photoPaths(chatIDs: conversation.chatIDs, placeholders: placeholders)
         let sql = """
-            SELECT DISTINCT m.ROWID, m.date, m.is_from_me, IFNULL(h.id, ''), m.text, \(body), \(assoc), \(attach), \(itemType)
+            SELECT DISTINCT m.ROWID, m.date, m.is_from_me, IFNULL(h.id, ''), m.text, \(body), \(assoc), \(attach), \(itemType), \(guid), \(assocGUID)
             FROM chat_message_join j
             JOIN message m ON m.ROWID = j.message_id
             LEFT JOIN handle h ON h.ROWID = m.handle_id
@@ -137,17 +142,54 @@ final class MessagesDatabase: @unchecked Sendable {
 
             let hasAttachment = sqlite3_column_int64(stmt, 7) != 0
             var reaction = Reaction(rawValue: assocType)
-            if reaction == nil, assocType == 0 { reaction = Reaction.fromFallbackText(text) }
-            if reaction == nil, text.isEmpty, !hasAttachment { return }
+            var reactsTo: String?
+            if reaction != nil {
+                // "p:0/GUID" (part 0 of GUID) or "bp:GUID".
+                let assoc = Self.string(stmt, 10)
+                if let slash = assoc.firstIndex(of: "/") {
+                    reactsTo = String(assoc[assoc.index(after: slash)...])
+                } else if let colon = assoc.firstIndex(of: ":") {
+                    reactsTo = String(assoc[assoc.index(after: colon)...])
+                }
+            } else if assocType == 0, let fallback = Reaction.fromFallbackText(text) {
+                reaction = fallback
+                text = Reaction.quotedText(text) ?? ""
+            }
+            let photos = photosByMessage[sqlite3_column_int64(stmt, 0)] ?? []
+            if reaction == nil, text.isEmpty, !hasAttachment, photos.isEmpty { return }
 
             let fromMe = sqlite3_column_int64(stmt, 2) != 0
             result.append(ChatMessage(
+                guid: Self.string(stmt, 9),
                 date: Self.date(fromAppleTime: sqlite3_column_int64(stmt, 1)),
                 isFromMe: fromMe,
                 sender: fromMe ? "" : Handle.normalize(Self.string(stmt, 3)),
-                text: reaction == nil ? text : "",
+                text: text,
                 reaction: reaction,
-                hasAttachment: hasAttachment))
+                hasAttachment: hasAttachment || !photos.isEmpty,
+                reactsTo: reactsTo,
+                photos: reaction == nil ? photos : []))
+        }
+        return result
+    }
+
+    /// Image attachments per message ROWID, as paths relative to the Attachments folder.
+    private func photoPaths(chatIDs: [Int64], placeholders: String) throws -> [Int64: [String]] {
+        guard hasAttachmentTables else { return [:] }
+        var result: [Int64: [String]] = [:]
+        try Self.run(db, """
+            SELECT maj.message_id, IFNULL(a.filename, ''), IFNULL(a.mime_type, '')
+            FROM message_attachment_join maj
+            JOIN attachment a ON a.ROWID = maj.attachment_id
+            WHERE maj.message_id IN (SELECT message_id FROM chat_message_join WHERE chat_id IN (\(placeholders)))
+            ORDER BY maj.attachment_id
+            """, bind: chatIDs) { stmt in
+            let filename = Self.string(stmt, 1)
+            let mime = Self.string(stmt, 2).lowercased()
+            let ext = (filename as NSString).pathExtension.lowercased()
+            guard mime.hasPrefix("image/") || ["jpg", "jpeg", "heic", "png"].contains(ext), mime != "image/gif",
+                  let range = filename.range(of: "Attachments/") else { return }
+            result[sqlite3_column_int64(stmt, 0), default: []].append(String(filename[range.upperBound...]))
         }
         return result
     }

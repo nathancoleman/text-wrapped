@@ -1,12 +1,17 @@
 import SwiftUI
 
 enum StoryPage: Hashable, CaseIterable {
-    case intro, firstMessage, total, split, starter, reply, biggestDay, clock, streak, words, signature, emoji, reactions, love, years, summary
+    case intro, firstMessage, milestones, total, split, starter, reply, lovedMessages, biggestDay, topPhoto, clock, streak, funniest, words, signature, photos, emoji, reactions, love, years, summary
 
     var palette: Palette {
         switch self {
         case .intro: .electric
         case .firstMessage: .candy
+        case .milestones: .midnight
+        case .lovedMessages: .candy
+        case .topPhoto: .midnight
+        case .funniest: .sunset
+        case .photos: .ocean
         case .total: .sunset
         case .split: .ocean
         case .starter: .lime
@@ -30,6 +35,11 @@ extension WrappedStats {
         StoryPage.allCases.filter { page in
             switch page {
             case .firstMessage: firstMessage.map { !$0.text.isEmpty } ?? false
+            case .milestones: milestones.count >= 3
+            case .lovedMessages: !mostLoved.isEmpty
+            case .funniest: !funniest.isEmpty
+            case .topPhoto: !photos.isEmpty
+            case .photos: photos.count >= 3
             case .starter, .reply: !isGroup && me.messages > 0 && them.messages > 0
             case .signature: !isGroup && (!me.signatureWords.isEmpty || !them.signatureWords.isEmpty)
             case .words: topWords.count >= 3
@@ -98,13 +108,13 @@ struct StoryView: View {
                 .padding(.top, 6)
             }
         }
+        #if os(macOS)
         .focusable()
         .focusEffectDisabled()
         .onKeyPress(.rightArrow) { step(1, count: pages.count); return .handled }
         .onKeyPress(.space) { step(1, count: pages.count); return .handled }
         .onKeyPress(.leftArrow) { step(-1, count: pages.count); return .handled }
-        .onKeyPress(.escape) { if embedded { return .ignored }; dismiss(); return .handled }
-        #if os(iOS)
+        #else
         .statusBarHidden()
         #endif
         .sensoryFeedback(.selection, trigger: index)

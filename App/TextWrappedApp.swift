@@ -43,11 +43,11 @@ struct RootView: View {
             Group {
                 switch model.phase {
                 case .ready:
-                    ThreadListView(onPick: open)
+                    ThreadListView(onPick: open, onOpenWrap: { openWrap($0, receive: false) })
                 case .loading(let message):
                     LoadingView(message: message)
                 case .empty, .failed, .needsAccess:
-                    HomeView(onDemo: { open(DemoThread.conversation) })
+                    HomeView(onDemo: { open(DemoThread.conversation) }, onOpenWrap: openWrap)
                 }
             }
         }
@@ -60,9 +60,23 @@ struct RootView: View {
             // Launch with `-demoPage N` to jump straight into page N of the demo (used for screenshots).
             if UserDefaults.standard.object(forKey: "demoPage") != nil { open(DemoThread.conversation) }
         }
+        .onOpenURL { openWrap($0, receive: true) }
         .alert("Couldn't build the recap", isPresented: .constant(error != nil), presenting: error) { _ in
             Button("OK") { error = nil }
         } message: { Text($0) }
+    }
+
+    /// Opens a `.textwrap` from the Mac. `receive` copies it into the saved list first.
+    private func openWrap(_ url: URL, receive: Bool) {
+        building = "your recap"
+        Task {
+            defer { building = nil }
+            do {
+                story = receive ? try await model.receiveWrap(url) : try await model.openWrap(url)
+            } catch {
+                self.error = "That wrap couldn't be opened. Try sending it from the Mac again."
+            }
+        }
     }
 
     private func open(_ conversation: Conversation) {
