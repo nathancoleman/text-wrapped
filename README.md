@@ -83,6 +83,10 @@ Schemes: `TextWrapped` (iOS) and `TextWrappedMac` (macOS 15+). Set your own team
 xcodebuild test -project TextWrapped.xcodeproj -scheme TextWrapped -destination 'platform=iOS Simulator,name=iPhone 17 Pro'
 ```
 
+## Icon
+
+Three bubbles climb through time: a glossy iPhone OS bubble, a flat iOS 7 bubble, and a Liquid Glass bubble on top, over a background that moves from pinstriped slate to today's color. `scripts/make_icon.py` draws it (`python3 scripts/make_icon.py icon.png icon-mac.png`).
+
 ## How it works
 
 - `MessagesDatabase` opens the file read-only (`immutable=1`, so WAL-mode copies work without their `-wal`/`-shm` files), lists chats, and merges iMessage and SMS threads with the same person.
