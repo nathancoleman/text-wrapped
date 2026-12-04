@@ -37,6 +37,14 @@ Everything runs on your own devices. No accounts, no servers, no analytics, no n
 
 Wraps use the photos that are on the device building them. With Messages in iCloud, a Mac often keeps only a small share of a thread's photos locally (the rest download when viewed in Messages), so Text Wrapped ranks every photo and uses the best ones it can open. If the very first photo isn't available, that card says "Earliest saved photo."
 
+## Your year in text
+
+A story about your whole year across every thread: texts sent and received, your top people and group chats (with their photos), your #1, who's new and who you got back in touch with, your first text of the year, your biggest day, month by month, peak hour, longest streak with one person, your words and emoji, the texts of yours people loved most, your habits, and a shareable summary. It's styled after that year's iOS.
+
+![Year in text](docs/year.jpg)
+
+On the Mac, pick a year under **Your year in text** in the sidebar. On a paired iPhone, tap **Your year in text** (hold for earlier years) and the Mac builds it.
+
 ## Picking a thread
 
 Threads show the same photos Messages does: the contact's photo, the group photo set in Messages, or two members' photos for a group without one. Thread lists (iPhone, Mac, and the Mac's list seen from the iPhone) sort by most messages, most recent, longest running, first texted, or name. The choice is remembered.

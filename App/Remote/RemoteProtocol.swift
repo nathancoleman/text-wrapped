@@ -62,12 +62,14 @@ struct RemoteThread: Codable, Identifiable, Hashable, Sendable {
 enum RemoteRequest: Codable, Sendable {
     case listThreads
     case wrap(id: String)
+    case yearInText(year: Int)
 }
 
 enum RemoteResponse: Codable, Sendable {
     case threads([RemoteThread])
     case progress(String)
     case wrap(Data)
+    case year(Data)
     case failure(String)
 }
 

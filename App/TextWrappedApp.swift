@@ -36,6 +36,7 @@ struct RootView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.scenePhase) private var scenePhase
     @State private var story: WrappedStats?
+    @State private var yearStory: YearInText?
     @State private var building: String?
     @State private var error: String?
 
@@ -57,9 +58,16 @@ struct RootView: View {
         }
         .animation(.easeInOut, value: building)
         .fullScreenCover(item: $story) { StoryView(stats: $0, startIndex: UserDefaults.standard.integer(forKey: "demoPage")) }
+        .fullScreenCover(item: $yearStory) { YearStoryView(year: $0, startIndex: UserDefaults.standard.integer(forKey: "demoPage")) }
         .task {
-            // Launch with `-demoPage N` to jump straight into page N of the demo (used for screenshots).
-            if UserDefaults.standard.object(forKey: "demoPage") != nil { open(DemoThread.conversation) }
+            // Launch with `-demoPage N` to jump straight into page N of the demo (used for screenshots);
+            // add `-demoYear 2026` to open the demo year in text instead.
+            let year = UserDefaults.standard.integer(forKey: "demoYear")
+            if year > 0 {
+                yearStory = await Task.detached { DemoThread.year(year) }.value
+            } else if UserDefaults.standard.object(forKey: "demoPage") != nil {
+                open(DemoThread.conversation)
+            }
         }
         .onOpenURL { url in
             if url.scheme == "textwrapped" {

@@ -442,3 +442,24 @@ final class GroupAwardsTests: XCTestCase {
         XCTAssertEqual(apologizer?.detail, "said sorry 2 times")
     }
 }
+
+final class YearInTextTests: XCTestCase {
+    func testDemoYearAcrossThreads() {
+        let y = DemoThread.year(2025)
+        XCTAssertEqual(y.year, 2025)
+        XCTAssertEqual(y.threadCount, 3)
+        XCTAssertEqual(Set(y.top.map(\.title)), ["Alex", "Sam", "Jordan"])
+        XCTAssertEqual(Set(y.newPeople.map(\.title)), ["Sam", "Jordan"], "Sam and Jordan were first texted this year; Alex wasn't")
+        XCTAssertEqual(y.sent + y.received, y.months.reduce(0, +))
+        XCTAssertEqual(y.months.reduce(0, +), y.hours.reduce(0, +))
+        XCTAssertNotNil(y.firstText)
+        XCTAssertNotNil(y.busiestDayWith)
+        XCTAssertNotNil(y.longestStreak)
+        XCTAssertFalse(y.mostLoved.isEmpty)
+        XCTAssertLessThanOrEqual(y.mostLoved.count, 3)
+        XCTAssertEqual(Set(y.mostLoved.map(\.sender)).count, y.mostLoved.count, "at most one loved text per thread")
+        XCTAssertTrue(y.mostLoved.allSatisfy(\.message.isFromMe))
+        XCTAssertEqual(y.pages.first, .intro)
+        XCTAssertEqual(y.pages.last, .summary)
+    }
+}

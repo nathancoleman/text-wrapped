@@ -148,6 +148,23 @@ final class RemoteClient {
         return data
     }
 
+    /// Asks the Mac to build your year across every thread.
+    func yearInText(_ year: Int, progress: @escaping (String) -> Void) async throws -> YearInText {
+        guard case .year(let data) = try await send(.yearInText(year: year), progress: progress) else { throw RemoteError.unexpected }
+        let decoder = JSONDecoder()
+        decoder.dateDecodingStrategy = .iso8601
+        return try decoder.decode(YearInText.self, from: data)
+    }
+
+    /// Years the Mac's threads cover, newest first.
+    var years: [Int] {
+        let cal = Calendar.current
+        let lo = threads.compactMap(\.firstDate).map { cal.component(.year, from: $0) }.min()
+        let hi = threads.compactMap(\.lastDate).map { cal.component(.year, from: $0) }.max()
+        guard let lo, let hi else { return [cal.component(.year, from: Date())] }
+        return Array((lo...hi).reversed())
+    }
+
     private func send(_ request: RemoteRequest, progress: @escaping (String) -> Void) async throws -> RemoteResponse {
         guard let connection, state == .connected else { throw RemoteError.notConnected(macName) }
         while busy { try await Task.sleep(for: .milliseconds(100)) }

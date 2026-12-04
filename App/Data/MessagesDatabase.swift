@@ -144,6 +144,38 @@ final class MessagesDatabase: @unchecked Sendable {
     }
 
     func messages(in conversation: Conversation) throws -> [ChatMessage] {
+        let placeholders = conversation.chatIDs.map { _ in "?" }.joined(separator: ",")
+        let photos = try photoPaths(chatIDs: conversation.chatIDs, placeholders: placeholders)
+        return try fetch(where: "j.chat_id IN (\(placeholders))", bind: conversation.chatIDs, photos: photos, capacity: conversation.messageCount)
+            .map(\.message)
+    }
+
+    /// Every message in a date range, across all threads, tagged with its chat.
+    func messages(from start: Date, to end: Date) throws -> [(chatID: Int64, message: ChatMessage)] {
+        // Older databases store seconds, newer ones nanoseconds since 2001; match either.
+        let s = Int64(start.timeIntervalSinceReferenceDate), e = Int64(end.timeIntervalSinceReferenceDate)
+        return try fetch(where: "((m.date >= ? AND m.date < ?) OR (m.date >= ? AND m.date < ?))",
+                         bind: [s, e, s * 1_000_000_000, e * 1_000_000_000], photos: [:], capacity: 50_000)
+    }
+
+    /// Each chat's last message before a date (to spot people you got back in touch with).
+    func lastMessageDates(before date: Date) throws -> [Int64: Date] {
+        let s = Int64(date.timeIntervalSinceReferenceDate)
+        var result: [Int64: Date] = [:]
+        try Self.run(db, """
+            SELECT j.chat_id, MAX(m.date) FROM chat_message_join j JOIN message m ON m.ROWID = j.message_id
+            WHERE m.date < ? OR (m.date > 100000000000 AND m.date < ?)
+            GROUP BY j.chat_id
+            """, bind: [s, s * 1_000_000_000]) { stmt in
+            let raw = sqlite3_column_int64(stmt, 1)
+            // Mixed units: keep only values that are actually before the cutoff once converted.
+            let d = Self.date(fromAppleTime: raw)
+            if d < date { result[sqlite3_column_int64(stmt, 0)] = d }
+        }
+        return result
+    }
+
+    private func fetch(where condition: String, bind: [Int64], photos photosByMessage: [Int64: [String]], capacity: Int) throws -> [(chatID: Int64, message: ChatMessage)] {
         let body = messageColumns.contains("attributedBody") ? "m.attributedBody" : "NULL"
         let assoc = messageColumns.contains("associated_message_type") ? "m.associated_message_type" : "0"
         let itemType = messageColumns.contains("item_type") ? "m.item_type" : "0"
@@ -153,20 +185,19 @@ final class MessagesDatabase: @unchecked Sendable {
         let dateRead = messageColumns.contains("date_read") ? "IFNULL(m.date_read, 0)" : "0"
         let dateEdited = messageColumns.contains("date_edited") ? "IFNULL(m.date_edited, 0)" : "0"
         let dateRetracted = messageColumns.contains("date_retracted") ? "IFNULL(m.date_retracted, 0)" : "0"
-        let placeholders = conversation.chatIDs.map { _ in "?" }.joined(separator: ",")
-        let photosByMessage = try photoPaths(chatIDs: conversation.chatIDs, placeholders: placeholders)
         let sql = """
-            SELECT DISTINCT m.ROWID, m.date, m.is_from_me, IFNULL(h.id, ''), m.text, \(body), \(assoc), \(attach), \(itemType), \(guid), \(assocGUID), \(dateRead), \(dateEdited), \(dateRetracted)
+            SELECT m.ROWID, m.date, m.is_from_me, IFNULL(h.id, ''), m.text, \(body), \(assoc), \(attach), \(itemType), \(guid), \(assocGUID), \(dateRead), \(dateEdited), \(dateRetracted), MIN(j.chat_id)
             FROM chat_message_join j
             JOIN message m ON m.ROWID = j.message_id
             LEFT JOIN handle h ON h.ROWID = m.handle_id
-            WHERE j.chat_id IN (\(placeholders))
+            WHERE \(condition)
+            GROUP BY m.ROWID
             ORDER BY m.date
             """
 
-        var result: [ChatMessage] = []
-        result.reserveCapacity(conversation.messageCount)
-        try Self.run(db, sql, bind: conversation.chatIDs) { stmt in
+        var result: [(chatID: Int64, message: ChatMessage)] = []
+        result.reserveCapacity(capacity)
+        try Self.run(db, sql, bind: bind) { stmt in
             guard sqlite3_column_int64(stmt, 8) == 0 else { return } // group renames, member changes
             let assocType = Int(sqlite3_column_int64(stmt, 6))
             if assocType >= 3000 { return } // removed tapbacks
@@ -198,7 +229,7 @@ final class MessagesDatabase: @unchecked Sendable {
             let readRaw = sqlite3_column_int64(stmt, 11)
 
             let fromMe = sqlite3_column_int64(stmt, 2) != 0
-            result.append(ChatMessage(
+            result.append((sqlite3_column_int64(stmt, 14), ChatMessage(
                 guid: Self.string(stmt, 9),
                 date: Self.date(fromAppleTime: sqlite3_column_int64(stmt, 1)),
                 isFromMe: fromMe,
@@ -210,7 +241,7 @@ final class MessagesDatabase: @unchecked Sendable {
                 photos: reaction == nil ? photos : [],
                 dateRead: readRaw > 0 ? Self.date(fromAppleTime: readRaw) : nil,
                 edited: sqlite3_column_int64(stmt, 12) != 0 ? true : nil,
-                unsent: unsent ? true : nil))
+                unsent: unsent ? true : nil)))
         }
         return result
     }

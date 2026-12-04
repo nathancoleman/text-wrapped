@@ -203,6 +203,11 @@ final class AppModel {
             let photosAvail = c.handles.filter { contacts.photo(for: $0) != nil }.count
             lines.append("thread \(i + 1): messages \(messages.count), with attachment flag \(withAttachmentFlag), image paths \(photoPaths.count), on disk \(existing.count), extensions \(exts), wrap candidates \(candidates), resolved \(stats.photos.count), years with photo \(stats.chapters.filter { $0.photoPath != nil }.count)/\(stats.chapters.count), firstPhoto \(stats.firstPhoto != nil) earliestSaved \(stats.firstPhotoIsEarliestSaved == true), handles \(c.handles.count), contact ids \(c.handles.filter { contacts.contactIDs[$0] != nil }.count), thumbnails \(thumbs), full photos \(photosAvail), group photo path \(c.groupPhotoPath != nil)")
         }
+        let clock = ContinuousClock()
+        let startTime = clock.now
+        if let year = availableYears.first, let y = try? await yearInText(year) {
+            lines.append("year \(year): built in \(clock.now - startTime), sent \(y.sent), received \(y.received), threads \(y.threadCount), top \(y.top.count) (with photos \(y.top.filter { $0.avatars != nil }.count)), new \(y.newPeople.count), back in touch \(y.reconnected.count), loved \(y.mostLoved.count), streak \(y.longestStreak?.days ?? 0), pages \(y.pages.count)")
+        }
         try? lines.joined(separator: "\n").write(toFile: "/tmp/textwrapped-diagnostics.txt", atomically: true, encoding: .utf8)
     }
 
@@ -297,6 +302,43 @@ final class AppModel {
         }.value
         avatarCache[conversation.id] = result
         return result
+    }
+
+    /// Years that have messages, newest first.
+    var availableYears: [Int] {
+        let cal = Calendar.current
+        let firsts = conversations.compactMap(\.firstDate).map { cal.component(.year, from: $0) }
+        let lasts = conversations.compactMap(\.lastDate).map { cal.component(.year, from: $0) }
+        guard let lo = firsts.min(), let hi = lasts.max() else { return [] }
+        return Array((lo...hi).reversed())
+    }
+
+    /// Your year across every thread.
+    func yearInText(_ year: Int) async throws -> YearInText {
+        let cal = Calendar.current
+        let start = cal.date(from: DateComponents(year: year))!, end = cal.date(from: DateComponents(year: year + 1))!
+        let conversations = conversations, contacts = contacts
+        if conversations.count == 1, conversations[0].id == DemoThread.conversation.id || database == nil {
+            return await Task.detached { DemoThread.year(year) }.value
+        }
+        guard let database else { throw MessagesDatabaseError.notMessagesDatabase }
+        var y = try await Task.detached(priority: .userInitiated) {
+            let entries = try database.messages(from: start, to: end)
+            let lastBefore = try database.lastMessageDates(before: start)
+            var y = YearInText.compute(year: year, entries: entries, conversations: conversations, lastBefore: lastBefore)
+            y.myPhoto = contacts.myPhoto()
+            return y
+        }.value
+        let byID = Dictionary(conversations.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
+        for keyPath in [\YearInText.top, \YearInText.newPeople, \YearInText.reconnected] {
+            for i in y[keyPath: keyPath].indices {
+                if let c = byID[y[keyPath: keyPath][i].id] {
+                    let photos = await threadAvatars(for: c)
+                    y[keyPath: keyPath][i].avatars = photos.isEmpty ? nil : photos
+                }
+            }
+        }
+        return y
     }
 
     func wrapped(for conversation: Conversation) async throws -> WrappedStats {

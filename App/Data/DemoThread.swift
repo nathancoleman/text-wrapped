@@ -72,10 +72,42 @@ enum DemoThread {
         return CGImageDestinationFinalize(dest) ? data as Data : nil
     }
 
-    static func messages() -> [ChatMessage] {
-        var rng = SplitMix64(seed: 42)
+    static func messages() -> [ChatMessage] { messages(seed: 42, handle: handle, start: DateComponents(year: 2011, month: 6, day: 14, hour: 19, minute: 42)) }
+
+    /// A demo year across three threads: Alex (since 2011), plus Sam and Jordan, who are new this year.
+    static func year(_ year: Int) -> YearInText {
+        let people: [(String, String, UInt64, DateComponents)] = [
+            (handle, name, 42, DateComponents(year: 2011, month: 6, day: 14, hour: 19, minute: 42)),
+            ("5559876543", "Sam", 7, DateComponents(year: year, month: 3, day: 2, hour: 12)),
+            ("5552223333", "Jordan", 99, DateComponents(year: year, month: 7, day: 19, hour: 9)),
+        ]
+        var conversations: [Conversation] = []
+        var entries: [(chatID: Int64, message: ChatMessage)] = []
         let cal = Calendar.current
-        let start = cal.date(from: DateComponents(year: 2011, month: 6, day: 14, hour: 19, minute: 42))!
+        let start = cal.date(from: DateComponents(year: year))!, end = cal.date(from: DateComponents(year: year + 1))!
+        var lastBefore: [Int64: Date] = [:]
+        for (i, p) in people.enumerated() {
+            let all = i == 0 ? messages() : messages(seed: p.2, handle: p.0, start: p.3, planted: false)
+            let chatID = Int64(i + 1)
+            conversations.append(Conversation(id: "demo-\(i)", chatIDs: [chatID], handles: [p.0], groupName: "", title: p.1,
+                                              messageCount: all.count, firstDate: all.first?.date, lastDate: all.last?.date))
+            entries += all.filter { $0.date >= start && $0.date < end }.map { (chatID, $0) }
+            lastBefore[chatID] = all.last { $0.date < start }?.date
+        }
+        entries.sort { $0.message.date < $1.message.date }
+        var y = YearInText.compute(year: year, entries: entries, conversations: conversations, lastBefore: lastBefore)
+        let faces: [String: Data?] = ["demo-0": avatar("😎", 0xFF4F8B, 0xFFB86B), "demo-1": avatar("🤠", 0x34C759, 0xB4F5C3), "demo-2": avatar("🦊", 0xFF9500, 0xFFD60A)]
+        for kp in [\YearInText.top, \YearInText.newPeople, \YearInText.reconnected] {
+            for i in y[keyPath: kp].indices { y[keyPath: kp][i].avatars = faces[y[keyPath: kp][i].id].flatMap { $0 }.map { [$0] } }
+        }
+        y.myPhoto = avatar("🙂", 0x2B6BFF, 0x7FD1FF)
+        return y
+    }
+
+    static func messages(seed: UInt64, handle: String, start startComponents: DateComponents, planted plantMoments: Bool = true) -> [ChatMessage] {
+        var rng = SplitMix64(seed: seed)
+        let cal = Calendar.current
+        let start = cal.date(from: startComponents)!
         let firstLove = cal.date(from: DateComponents(year: 2012, month: 8, day: 20))!
         let end = Date()
         var out: [ChatMessage] = []
@@ -83,7 +115,7 @@ enum DemoThread {
 
         func add(_ date: Date, _ fromMe: Bool, _ text: String, photo: Int? = nil) -> String {
             counter += 1
-            let guid = "demo-\(counter)"
+            let guid = "demo-\(seed)-\(counter)"
             out.append(ChatMessage(guid: guid, date: date, isFromMe: fromMe, sender: fromMe ? "" : handle, text: text,
                                    reaction: nil, hasAttachment: photo != nil, photos: photo.map { ["\($0 % photoSubjects.count).jpg"] } ?? []))
             return guid
@@ -93,8 +125,13 @@ enum DemoThread {
                                    hasAttachment: false, reactsTo: guid))
         }
 
-        _ = add(start, false, "hey it's Alex from the climbing gym 👋")
-        _ = add(start.addingTimeInterval(240), true, "oh hey!! glad you texted")
+        if plantMoments {
+            _ = add(start, false, "hey it's Alex from the climbing gym 👋")
+            _ = add(start.addingTimeInterval(240), true, "oh hey!! glad you texted")
+        } else {
+            _ = add(start, false, "hey! great meeting you today")
+            _ = add(start.addingTimeInterval(300), true, "you too!! let's hang soon")
+        }
 
         let mine = [
             "omw", "running 5 min late sorry", "dinner tonight?", "did you see that", "lmao", "haha stop 😂", "love you",
@@ -135,7 +172,7 @@ enum DemoThread {
              "happy thanksgiving to my favorite person. thank you for this year, for every dumb text and every long call. I'd pick you every time", .love, "you're going to make me cry at the table 😭 love you"),
         ]
         var plantedByDay: [Date: [(DateComponents, Bool, String, Reaction?, String?)]] = [:]
-        for p in planted { plantedByDay[cal.startOfDay(for: cal.date(from: p.0)!), default: []].append(p) }
+        for p in planted where plantMoments { plantedByDay[cal.startOfDay(for: cal.date(from: p.0)!), default: []].append(p) }
 
         var day = cal.startOfDay(for: start.addingTimeInterval(86_400))
         var photoIndex = 0

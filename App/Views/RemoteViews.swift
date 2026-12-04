@@ -32,6 +32,7 @@ struct RemoteMacSection: View {
                     Label("Pick a thread", systemImage: "bubble.left.and.text.bubble.right.fill").frame(maxWidth: .infinity)
                 }
                 .buttonStyle(PillButtonStyle(filled: true))
+                YearInTextButton(years: remote.years) { year, progress in try await remote.yearInText(year, progress: progress) }
             }
             if remote.isPaired {
                 Menu("Pairing") {

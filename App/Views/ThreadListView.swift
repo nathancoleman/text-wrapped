@@ -40,6 +40,12 @@ struct ThreadListView: View {
                     Text("Sent from your Mac").font(.label(15, .bold)).textCase(nil)
                 }
             }
+            if search.isEmpty, !model.availableYears.isEmpty {
+                Section {
+                    YearInTextButton(years: model.availableYears) { year, _ in try await model.yearInText(year) }
+                        .listRowBackground(Color.clear).listRowInsets(EdgeInsets())
+                }
+            }
             if search.isEmpty {
                 Section { MyPhotoRow().listRowBackground(Color.clear).listRowInsets(EdgeInsets()) }
             }

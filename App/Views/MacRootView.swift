@@ -7,6 +7,7 @@ struct MacRootView: View {
     @Environment(AppModel.self) private var model
     @State private var selection: Conversation.ID?
     @State private var stats: WrappedStats?
+    @State private var yearStory: YearInText?
     @State private var building: String?
     @State private var buildError: String?
     @State private var search = ""
@@ -24,6 +25,20 @@ struct MacRootView: View {
     var body: some View {
         NavigationSplitView {
             List(selection: $selection) {
+                if model.phase == .ready, !model.availableYears.isEmpty {
+                    Section("Your year in text") {
+                        ForEach(model.availableYears.prefix(3), id: \.self) { y in
+                            Label("\(String(y)) in text", systemImage: "calendar").tag("year:\(y)")
+                        }
+                        if model.availableYears.count > 3 {
+                            DisclosureGroup("Earlier years") {
+                                ForEach(model.availableYears.dropFirst(3), id: \.self) { y in
+                                    Label("\(String(y)) in text", systemImage: "calendar").tag("year:\(y)")
+                                }
+                            }
+                        }
+                    }
+                }
                 if model.phase == .ready {
                     Section("Threads") {
                         ForEach(threads) { ThreadRow(conversation: $0, sort: sort).tag($0.id) }
@@ -74,6 +89,13 @@ struct MacRootView: View {
     @ViewBuilder private var detail: some View {
         if let building {
             LoadingView(message: "Wrapping \(building)…")
+        } else if let yearStory {
+            YearStoryView(year: yearStory, embedded: true)
+                .id(yearStory.id)
+                .aspectRatio(9 / 19.5, contentMode: .fit)
+                .clipShape(.rect(cornerRadius: 34))
+                .shadow(color: .black.opacity(0.5), radius: 30, y: 14)
+                .padding(32)
         } else if let stats {
             StoryView(stats: stats, startIndex: UserDefaults.standard.integer(forKey: "demoPage"), embedded: true)
                 .id(stats.id)
@@ -130,7 +152,22 @@ struct MacRootView: View {
 
     private func build(_ id: Conversation.ID?) {
         stats = nil
+        yearStory = nil
         wrapURL = nil
+        if let id, id.hasPrefix("year:"), let year = Int(id.dropFirst(5)) {
+            building = "\(year)"
+            buildError = nil
+            Task {
+                defer { if selection == id { building = nil } }
+                do {
+                    let result = try await model.yearInText(year)
+                    if selection == id { yearStory = result }
+                } catch {
+                    if selection == id { buildError = error.localizedDescription }
+                }
+            }
+            return
+        }
         buildError = nil
         guard let id else { return }
         let conversation = id == DemoThread.conversation.id ? DemoThread.conversation : model.conversations.first { $0.id == id }

@@ -81,34 +81,61 @@ extension WrappedStats {
     }
 }
 
+/// A thread's wrap.
 struct StoryView: View {
     let stats: WrappedStats
+    var startIndex = 0
+    var embedded = false
+
+    var body: some View {
+        StoryPlayer(
+            pages: stats.pages, startIndex: startIndex, embedded: embedded,
+            era: { $0.era(in: stats) },
+            label: { if case .year(let y) = $0 { String(y) } else { "TEXT WRAPPED" } },
+            messagesLink: stats.addresses.flatMap(MessagesLink.url(for:)),
+            render: { StoryRenderer.image(of: $0, stats: stats) }
+        ) { StoryCard(page: $0, stats: stats) }
+    }
+}
+
+/// Plays any story: tap to advance, progress bar, share and close buttons, keyboard on the Mac.
+struct StoryPlayer<Page: Hashable, Card: View>: View {
+    let pages: [Page]
+    let embedded: Bool
+    let era: (Page) -> Era
+    let label: (Page) -> String
+    let messagesLink: URL?
+    let render: @MainActor (Page) -> PlatformImage?
+    let card: (Page) -> Card
+
     @Environment(\.dismiss) private var dismiss
     @Environment(\.openURL) private var openURL
     @State private var index: Int
     @State private var cardImage: PlatformImage?
 
-    /// Embedded stories (the Mac detail pane) have no close button and loop back to the start.
-    let embedded: Bool
-
-    init(stats: WrappedStats, startIndex: Int = 0, embedded: Bool = false) {
-        self.stats = stats
+    init(pages: [Page], startIndex: Int = 0, embedded: Bool = false, era: @escaping (Page) -> Era, label: @escaping (Page) -> String,
+         messagesLink: URL? = nil, render: @escaping @MainActor (Page) -> PlatformImage?, @ViewBuilder card: @escaping (Page) -> Card) {
+        self.pages = pages
         self.embedded = embedded
-        _index = State(initialValue: min(max(startIndex, 0), stats.pages.count - 1))
+        self.era = era
+        self.label = label
+        self.messagesLink = messagesLink
+        self.render = render
+        self.card = card
+        _index = State(initialValue: min(max(startIndex, 0), max(pages.count - 1, 0)))
     }
 
     var body: some View {
-        let pages = stats.pages
         let page = pages[index]
-        let chromeInk: Color = page.era(in: stats).isLight ? Color(hex: 0x1C1C1E) : .white
+        let chromeInk: Color = era(page).isLight ? Color(hex: 0x1C1C1E) : .white
         GeometryReader { geo in
             ZStack(alignment: .top) {
-                StoryCard(page: page, stats: stats)
+                card(page)
                     .id(page)
                     .transition(.asymmetric(insertion: .opacity.combined(with: .scale(scale: 1.04)), removal: .opacity))
                     .contentShape(Rectangle())
                     .onTapGesture { location in
-                        if location.x < geo.size.width * 0.3 { step(-1, count: pages.count) } else { step(1, count: pages.count) }
+                        if location.x < geo.size.width * 0.3 { step(-1) } else { step(1) }
                     }
                     .gesture(DragGesture(minimumDistance: 30).onEnded { value in
                         if value.translation.height > 120, !embedded { dismiss() }
@@ -123,10 +150,10 @@ struct StoryView: View {
                         }
                     }
                     HStack(spacing: 6) {
-                        Text(chromeLabel(page)).font(.label(12, .heavy)).tracking(2)
+                        Text(label(page)).font(.label(12, .heavy)).tracking(2)
                         Spacer()
-                        if let link = stats.addresses.flatMap(MessagesLink.url(for:)) {
-                            Button { openURL(link) } label: {
+                        if let messagesLink {
+                            Button { openURL(messagesLink) } label: {
                                 Image(systemName: "message.fill").font(.system(size: 15, weight: .bold)).padding(8)
                             }
                             .buttonStyle(.plain)
@@ -158,29 +185,24 @@ struct StoryView: View {
         .task(id: index) {
             cardImage = nil
             try? await Task.sleep(for: .milliseconds(150))
-            cardImage = StoryRenderer.image(of: page, stats: stats)
+            cardImage = render(page)
         }
         #if os(macOS)
         .focusable()
         .focusEffectDisabled()
-        .onKeyPress(.rightArrow) { step(1, count: pages.count); return .handled }
-        .onKeyPress(.space) { step(1, count: pages.count); return .handled }
-        .onKeyPress(.leftArrow) { step(-1, count: pages.count); return .handled }
+        .onKeyPress(.rightArrow) { step(1); return .handled }
+        .onKeyPress(.space) { step(1); return .handled }
+        .onKeyPress(.leftArrow) { step(-1); return .handled }
         #else
         .statusBarHidden()
         #endif
         .sensoryFeedback(.selection, trigger: index)
     }
 
-    private func chromeLabel(_ page: StoryPage) -> String {
-        if case .year(let y) = page { return String(y) }
-        return "TEXT WRAPPED"
-    }
-
-    private func step(_ delta: Int, count: Int) {
+    private func step(_ delta: Int) {
         let next = index + delta
         guard next >= 0 else { return }
-        guard next < count else {
+        guard next < pages.count else {
             if embedded { withAnimation(.easeInOut(duration: 0.35)) { index = 0 } } else { dismiss() }
             return
         }
@@ -194,8 +216,12 @@ enum StoryRenderer {
     static let size = CGSize(width: 360, height: 640)
 
     static func image(of page: StoryPage, stats: WrappedStats) -> PlatformImage? {
-        // Width is fixed; height grows past 9:16 when a card has more to say, so no text is cut.
-        let content = StoryCard(page: page, stats: stats)
+        image(StoryCard(page: page, stats: stats))
+    }
+
+    /// Renders any card. Width is fixed; height grows past 9:16 when a card has more to say, so no text is cut.
+    static func image(_ card: some View) -> PlatformImage? {
+        let content = card
             .environment(\.staticRender, true)
             .frame(width: size.width)
             .fixedSize(horizontal: false, vertical: true)

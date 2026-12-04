@@ -137,6 +137,16 @@ final class RemoteServer {
                                             avatars: avatars.isEmpty ? nil : avatars))
             }
             RemoteFraming.send(RemoteResponse.threads(threads), on: connection)
+        case .yearInText(let year):
+            RemoteFraming.send(RemoteResponse.progress("Reading every thread from \(year)…"), on: connection)
+            do {
+                let result = try await model.yearInText(year)
+                let encoder = JSONEncoder()
+                encoder.dateEncodingStrategy = .iso8601
+                RemoteFraming.send(RemoteResponse.year(try encoder.encode(result)), on: connection)
+            } catch {
+                RemoteFraming.send(RemoteResponse.failure(error.localizedDescription), on: connection)
+            }
         case .wrap(let id):
             let conversation = model.conversations.first { $0.id == id } ?? (id == DemoThread.conversation.id ? DemoThread.conversation : nil)
             guard let conversation else {
