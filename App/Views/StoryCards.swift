@@ -526,13 +526,16 @@ private struct ReactionsCard: View {
     let stats: WrappedStats
     let palette: Palette
 
-    private var laughLeader: String? {
-        if let people = stats.people {
-            let ranked = people.sorted { $0.laughs > $1.laughs }
-            guard let top = ranked.first, top.laughs > 0, ranked.count < 2 || ranked[1].laughs < top.laughs else { return nil }
-            return top.name
-        }
-        return stats.me.laughs >= stats.them.laughs ? "You" : stats.otherName
+    /// Who laughs the most; a tie names everyone tied.
+    private var laughLine: String {
+        let people = stats.people ?? [
+            PersonStats(id: "", name: "You", isMe: true, laughs: stats.me.laughs),
+            PersonStats(id: "them", name: stats.otherName, isMe: false, laughs: stats.them.laughs),
+        ]
+        guard let best = people.map(\.laughs).max(), best > 0 else { return "" }
+        let leaders = people.filter { $0.laughs == best }.sorted { $0.isMe != $1.isMe ? $0.isMe : $0.messages > $1.messages }
+        let names = WrappedStats.names(leaders.map(\.name))
+        return leaders.count == 1 && !leaders[0].isMe ? "\(names) laughs the most." : "\(names) laugh the most."
     }
 
     var body: some View {
@@ -541,7 +544,7 @@ private struct ReactionsCard: View {
             if laughs > 0 {
                 CountUp(value: laughs).font(.display(90)).reveal(0.1)
                 Text("hahas, lols, and 😂s").font(.label(22, .bold)).reveal(0.3)
-                Text(laughLeader.map { $0 == "You" ? "You laugh the most." : "\($0) laughs the most." } ?? "You all laugh a lot.")
+                Text(laughLine)
                     .font(.label(19, .semibold)).opacity(0.85).reveal(0.6)
             }
             let reactions = Reaction.allCases.filter { (stats.me.reactions[$0] ?? 0) + (stats.them.reactions[$0] ?? 0) > 0 }.prefix(4)

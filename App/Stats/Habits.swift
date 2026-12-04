@@ -112,18 +112,18 @@ extension WrappedStats {
         them.habits = theirs
     }
 
-    /// Superlatives, each going to one person (you, or someone specific in a group). Ties and empty
-    /// categories are skipped.
+    /// Superlatives, each going to the person who leads (you, or someone specific in a group). A tie names
+    /// everyone tied. Empty categories are skipped.
     var awards: [Award] {
         let people = self.people ?? legacyPeople
         guard people.count >= 2 else { return [] }
         var list: [Award] = []
         func add(_ title: String, _ symbol: String, _ value: (PersonStats) -> Double?, lowerWins: Bool = false, detail: (Double) -> String) {
-            let scored = people.compactMap { p in value(p).map { (p, $0) } }.filter { lowerWins ? $0.1 > 0 : $0.1 > 0 }
-            guard scored.count >= 2 || (!lowerWins && scored.count == 1) else { return }
-            let sorted = scored.sorted { lowerWins ? $0.1 < $1.1 : $0.1 > $1.1 }
-            if sorted.count >= 2, sorted[0].1 == sorted[1].1 { return }
-            list.append(Award(title: title, symbol: symbol, winner: sorted[0].0.name, detail: detail(sorted[0].1)))
+            let scored = people.compactMap { p in value(p).map { (p, $0) } }.filter { $0.1 > 0 }
+            guard let best = (lowerWins ? scored.map(\.1).min() : scored.map(\.1).max()) else { return }
+            // You first, then by how much they text.
+            let winners = scored.filter { $0.1 == best }.map(\.0).sorted { $0.isMe != $1.isMe ? $0.isMe : $0.messages > $1.messages }
+            list.append(Award(title: title, symbol: symbol, winner: Self.names(winners.map(\.name)), detail: detail(best)))
         }
         add("The Novelist", "text.book.closed.fill", { $0.messages >= 20 ? Double($0.words) / Double($0.messages) : nil }) { String(format: "%.1f words a text", $0) }
         add("The Speed Demon", "bolt.fill", { $0.replyCount >= 10 ? $0.medianReply : nil }, lowerWins: true) { "replies in \(Format.duration($0))" }
@@ -138,6 +138,11 @@ extension WrappedStats {
         add("The Apologizer", "hands.sparkles.fill", { Double($0.apologies) }) { "said sorry \(Int($0).formatted()) times" }
         add("The Laugher", "face.smiling.inverse", { Double($0.laughs) }) { "\(Int($0).formatted()) hahas and 😂s" }
         return list
+    }
+
+    /// "Ana", "Ana and Ben", "You, Ana, and Ben".
+    static func names(_ list: [String]) -> String {
+        ListFormatter.localizedString(byJoining: list)
     }
 
     /// Wraps made before per-person stats existed: you and them, as two people.

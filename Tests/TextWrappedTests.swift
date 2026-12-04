@@ -421,5 +421,24 @@ final class GroupAwardsTests: XCTestCase {
         XCTAssertEqual(winners["The Novelist"], "Ana")
         XCTAssertEqual(winners["The Apologizer"], "You")
         XCTAssertEqual(winners["The Laugher"], "Ben")
+        // Everyone sent the same number of photos (none): no award. Same number of double texts: everyone named.
+        XCTAssertNil(winners["The Paparazzi"])
+    }
+
+    func testTiesNameEveryone() {
+        let names = ["1111111111": "Ana", "2222222222": "Ben"]
+        var messages: [ChatMessage] = []
+        var t = Date(timeIntervalSinceReferenceDate: 700_000_000)
+        for sender in ["1111111111", "2222222222", ""] {
+            for text in ["sorry about that", "sorry again"] {
+                t.addTimeInterval(60)
+                messages.append(ChatMessage(guid: UUID().uuidString, date: t, isFromMe: sender.isEmpty, sender: sender, text: text,
+                                            reaction: nil, hasAttachment: false))
+            }
+        }
+        let s = WrappedStats.compute(messages: messages, title: "Crew", otherName: "Crew", isGroup: true, nameFor: { names[$0] ?? "?" })
+        let apologizer = s.awards.first { $0.title == "The Apologizer" }
+        XCTAssertEqual(apologizer?.winner, WrappedStats.names(["You", "Ana", "Ben"]))
+        XCTAssertEqual(apologizer?.detail, "said sorry 2 times")
     }
 }
