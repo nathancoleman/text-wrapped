@@ -299,12 +299,12 @@ private struct YearSummaryCard: View {
                         .shadow(color: .black.opacity(0.35), radius: 20, y: 10).padding(.horizontal, 36).reveal(0.1)
                     if let poster, !staticRender {
                         VStack(spacing: 10) {
-                            ShareLink(item: Image(platformImage: poster), preview: SharePreview("\(year.year) in text", image: Image(platformImage: poster))) {
+                            PhotoShareButton(images: [poster]) {
                                 Label("Share my year", systemImage: "square.and.arrow.up").frame(maxWidth: .infinity)
                             }
                             .buttonStyle(PillButtonStyle(filled: true))
                             if !allCards.isEmpty {
-                                ShareLink(items: allCards.map { Image(platformImage: $0) }, preview: { _ in SharePreview("\(year.year) in text") }) {
+                                PhotoShareButton(images: allCards) {
                                     Label("Share all \(allCards.count) cards", systemImage: "square.stack.fill").frame(maxWidth: .infinity)
                                 }
                                 .buttonStyle(PillButtonStyle(filled: false))

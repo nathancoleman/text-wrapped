@@ -35,6 +35,7 @@
 		402E192F77C807327D00BE12 /* YearViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6385A0D32138DE6F2798A9A3 /* YearViews.swift */; };
 		41F00551EE0E397022FCCA38 /* ThreadListView.swift in Sources */ = {isa = PBXBuildFile; fileRef = DDA4E28FFA748C2831CBBE26 /* ThreadListView.swift */; };
 		4BFD1EDDC9A47F9510C546B6 /* WrappedStats.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3EF34759E4F6E1E66FEE5269 /* WrappedStats.swift */; };
+		4D790CD455DDDFA7E00B6765 /* PhotoShare.swift in Sources */ = {isa = PBXBuildFile; fileRef = 408B4E0BBFB8EBF148918F23 /* PhotoShare.swift */; };
 		4F315AC41D7877D31C342A2A /* ContactResolver.swift in Sources */ = {isa = PBXBuildFile; fileRef = CCD106B30056A12B1E040084 /* ContactResolver.swift */; };
 		5044022750343D766D78168D /* ThreadSort.swift in Sources */ = {isa = PBXBuildFile; fileRef = 012783FDDC8A0DC42A01933B /* ThreadSort.swift */; };
 		507E2365B6CA2DF5AB89C719 /* DemoThread.swift in Sources */ = {isa = PBXBuildFile; fileRef = 82C3F089C8DDE08C8D5BF19A /* DemoThread.swift */; };
@@ -43,9 +44,11 @@
 		6053309FD34F79725906051B /* RemoteClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = 625512E00BE4962207DC67BA /* RemoteClient.swift */; };
 		65AACB7350C80AEC62509C6F /* StoryView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 46D19DB0F028DBACA1F29CE2 /* StoryView.swift */; };
 		6C2A4BBC82ABE91F09FD5132 /* Era.swift in Sources */ = {isa = PBXBuildFile; fileRef = AD1E999ABCA7336B2B0AD189 /* Era.swift */; };
+		6DBAF8E859C31A63DC1C9FB4 /* PhotoShare.swift in Sources */ = {isa = PBXBuildFile; fileRef = 408B4E0BBFB8EBF148918F23 /* PhotoShare.swift */; };
 		70DEDBA5C33B3D72CF037A52 /* StoryCards.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5F7E2F090F2B1E40F1F740C0 /* StoryCards.swift */; };
 		712283CC496AE9A87EF2E49D /* StoryView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 46D19DB0F028DBACA1F29CE2 /* StoryView.swift */; };
 		713A6DC218DE1CD344B8AB2F /* WrapArchive.swift in Sources */ = {isa = PBXBuildFile; fileRef = 799EDD3C5027709586A221E6 /* WrapArchive.swift */; };
+		725BA6A7CD99B1B0CCDA1356 /* PhotoShare.swift in Sources */ = {isa = PBXBuildFile; fileRef = 408B4E0BBFB8EBF148918F23 /* PhotoShare.swift */; };
 		75E305FA382C0520320B68CD /* Habits.swift in Sources */ = {isa = PBXBuildFile; fileRef = 94859594F7A85B8C7CC9A3CD /* Habits.swift */; };
 		7A6893B893934F9744A96419 /* libsqlite3.tbd in Frameworks */ = {isa = PBXBuildFile; fileRef = BE66194E4EA1E62F03DF9BE1 /* libsqlite3.tbd */; };
 		7B30EA3EB2DD397EE18C4535 /* ContactResolver.swift in Sources */ = {isa = PBXBuildFile; fileRef = CCD106B30056A12B1E040084 /* ContactResolver.swift */; };
@@ -125,6 +128,7 @@
 		36F1866F18B4A31A31BF9B52 /* YearInTextButton.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = YearInTextButton.swift; sourceTree = "<group>"; };
 		38FD2C38FB32F9D1D9235FE5 /* TextWrappedMessages.appex */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = "wrapper.app-extension"; path = TextWrappedMessages.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 		3EF34759E4F6E1E66FEE5269 /* WrappedStats.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WrappedStats.swift; sourceTree = "<group>"; };
+		408B4E0BBFB8EBF148918F23 /* PhotoShare.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PhotoShare.swift; sourceTree = "<group>"; };
 		449368AD1EFD0BC875BA702C /* Design.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Design.swift; sourceTree = "<group>"; };
 		46D19DB0F028DBACA1F29CE2 /* StoryView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StoryView.swift; sourceTree = "<group>"; };
 		46FBEAF00870A28448793907 /* TextWrappedTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TextWrappedTests.swift; sourceTree = "<group>"; };
@@ -204,6 +208,7 @@
 				B1F3A7CCD6B49DBCAD0D46BC /* HomeView.swift */,
 				2607E688833AA79A43CE3FEE /* MacRootView.swift */,
 				CB3CDC4DD842161D609D1924 /* MomentCards.swift */,
+				408B4E0BBFB8EBF148918F23 /* PhotoShare.swift */,
 				4BF468715BE98BCDFEC17815 /* RemoteViews.swift */,
 				5F7E2F090F2B1E40F1F740C0 /* StoryCards.swift */,
 				46D19DB0F028DBACA1F29CE2 /* StoryView.swift */,
@@ -476,6 +481,7 @@
 				8A8525C5D74ABB03EECC34E1 /* MessagesDatabase.swift in Sources */,
 				EB4F05A6D3EA94910A31C5F9 /* MomentCards.swift in Sources */,
 				9B0141E6C6FD63C2EE4D39CE /* Moments.swift in Sources */,
+				6DBAF8E859C31A63DC1C9FB4 /* PhotoShare.swift in Sources */,
 				6053309FD34F79725906051B /* RemoteClient.swift in Sources */,
 				32276056B634F90A2BAB0E58 /* RemoteProtocol.swift in Sources */,
 				B7BCF8E61ACE8CA2A941E898 /* RemoteServer.swift in Sources */,
@@ -510,6 +516,7 @@
 				8E2DF03D1384BC0C88A51C24 /* MessagesDatabase.swift in Sources */,
 				877C3AF6F93964B6C1767CCF /* MomentCards.swift in Sources */,
 				7BD01A5E63E84DB281D216C0 /* Moments.swift in Sources */,
+				725BA6A7CD99B1B0CCDA1356 /* PhotoShare.swift in Sources */,
 				7EF03190AE0EBA46D9C23840 /* RemoteClient.swift in Sources */,
 				9AA901718AD6981138B3D3A6 /* RemoteProtocol.swift in Sources */,
 				2A3804241810E64B992E9EAB /* RemoteServer.swift in Sources */,
@@ -540,6 +547,7 @@
 				1B40AE1E22D563B959DBCFBA /* MessagesViewController.swift in Sources */,
 				1E4464FBAEED07ACE9F21EFA /* MomentCards.swift in Sources */,
 				9810299287A5C5ED27A519C2 /* Moments.swift in Sources */,
+				4D790CD455DDDFA7E00B6765 /* PhotoShare.swift in Sources */,
 				70DEDBA5C33B3D72CF037A52 /* StoryCards.swift in Sources */,
 				65AACB7350C80AEC62509C6F /* StoryView.swift in Sources */,
 				061EAB848902CA9DE2E4078E /* WrapArchive.swift in Sources */,

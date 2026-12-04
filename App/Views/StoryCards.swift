@@ -625,14 +625,14 @@ private struct SummaryCard: View {
                     .reveal(0.1)
                 if let poster, !staticRender {
                     VStack(spacing: 10) {
-                        ShareLink(item: Image(platformImage: poster), preview: SharePreview("Text Wrapped", image: Image(platformImage: poster))) {
+                        PhotoShareButton(images: [poster]) {
                             Label("Share recap", systemImage: "square.and.arrow.up").frame(maxWidth: .infinity)
                         }
                         .buttonStyle(PillButtonStyle(filled: true))
                         if allCards.isEmpty {
                             ProgressView().tint(.white).frame(height: 54)
                         } else {
-                            ShareLink(items: allCards.map { Image(platformImage: $0) }, preview: { _ in SharePreview("Text Wrapped") }) {
+                            PhotoShareButton(images: allCards) {
                                 Label("Share all \(allCards.count) cards", systemImage: "square.stack.fill").frame(maxWidth: .infinity)
                             }
                             .buttonStyle(PillButtonStyle(filled: false))

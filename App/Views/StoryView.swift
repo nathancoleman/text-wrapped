@@ -161,7 +161,7 @@ struct StoryPlayer<Page: Hashable, Card: View>: View {
                             .accessibilityLabel("Open in Messages")
                         }
                         if let cardImage {
-                            ShareLink(item: Image(platformImage: cardImage), preview: SharePreview("Text Wrapped", image: Image(platformImage: cardImage))) {
+                            PhotoShareButton(images: [cardImage]) {
                                 Image(systemName: "square.and.arrow.up").font(.system(size: 15, weight: .bold)).padding(8)
                             }
                             .buttonStyle(.plain)
