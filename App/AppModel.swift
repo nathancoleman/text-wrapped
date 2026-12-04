@@ -324,6 +324,11 @@ final class AppModel {
                                              isGroup: isGroup, nameFor: contacts.firstName(for:))
             stats.resolvePhotos(root: root)
             stats.addresses = conversation.addresses.isEmpty ? nil : conversation.addresses
+            var photos: [String: Data] = [:]
+            for handle in (stats.senderNames ?? [:]).keys {
+                if let thumb = contacts.thumbnail(for: handle), let small = PhotoLoader.jpegData(thumb, maxPixel: 120) { photos[handle] = small }
+            }
+            stats.senderPhotos = photos.isEmpty ? nil : photos
             stats.avatars = [Avatar(name: "You", isMe: true, imageData: contacts.myPhoto())]
                 + conversation.handles.prefix(4).map { Avatar(name: contacts.name(for: $0), isMe: false, imageData: contacts.photo(for: $0)) }
             return stats

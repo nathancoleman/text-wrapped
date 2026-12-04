@@ -4,35 +4,45 @@ import SwiftUI
 /// and today's bubbles after that. Blue on the right for you, gray on the left for them.
 struct MessageBubble: View {
     @Environment(\.era) private var era
+    @Environment(\.senders) private var senders
     let message: ChatMessage
     var caption: String?
     var reactions: String = ""
     var size: CGFloat = 18
 
+    private var avatarSide: CGFloat { max(26, size * 1.6) }
+
     var body: some View {
         VStack(alignment: message.isFromMe ? .trailing : .leading, spacing: 5) {
-            Text(message.text)
-                .font(font)
-                .fixedSize(horizontal: false, vertical: true)
-                .multilineTextAlignment(.leading)
-                .padding(.horizontal, 15)
-                .padding(.vertical, 10)
-                .foregroundStyle(textColor)
-                .shadow(color: era == .classic && message.isFromMe ? .black.opacity(0.35) : .clear, radius: 0, y: -1)
-                .background { bubble }
-                .overlay(alignment: message.isFromMe ? .topLeading : .topTrailing) {
-                    if !reactions.isEmpty {
-                        Text(reactions)
-                            .font(.system(size: 14))
-                            .padding(.horizontal, 7)
-                            .padding(.vertical, 4)
-                            .background(era == .boldDark ? Color(hex: 0x3A3A3C) : .white, in: .capsule)
-                            .shadow(color: .black.opacity(0.15), radius: 3, y: 1)
-                            .offset(x: message.isFromMe ? -10 : 10, y: -14)
-                    }
+            HStack(alignment: .bottom, spacing: 7) {
+                // Like a group chat: their photo sits beside their bubble.
+                if !message.isFromMe {
+                    SenderAvatar(name: senders.name(for: message), photo: senders.photo(for: message), side: avatarSide)
                 }
+                Text(message.text)
+                    .font(font)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .multilineTextAlignment(.leading)
+                    .padding(.horizontal, 15)
+                    .padding(.vertical, 10)
+                    .foregroundStyle(textColor)
+                    .shadow(color: era == .classic && message.isFromMe ? .black.opacity(0.35) : .clear, radius: 0, y: -1)
+                    .background { bubble }
+                    .overlay(alignment: message.isFromMe ? .topLeading : .topTrailing) {
+                        if !reactions.isEmpty {
+                            Text(reactions)
+                                .font(.system(size: 14))
+                                .padding(.horizontal, 7)
+                                .padding(.vertical, 4)
+                                .background(era == .boldDark ? Color(hex: 0x3A3A3C) : .white, in: .capsule)
+                                .shadow(color: .black.opacity(0.15), radius: 3, y: 1)
+                                .offset(x: message.isFromMe ? -10 : 10, y: -14)
+                        }
+                    }
+            }
             if let caption {
                 Text(caption).font(era.text(12, bold: true)).foregroundStyle(era.secondaryInk).eraEmboss(era)
+                    .padding(.leading, message.isFromMe ? 0 : avatarSide + 7)
             }
         }
         .frame(maxWidth: .infinity, alignment: message.isFromMe ? .trailing : .leading)
@@ -435,5 +445,33 @@ struct AwardsCard: View {
                 }
             }
         }
+    }
+}
+
+/// The small round photo beside someone's messages, or their initials on gray, as in Messages.
+struct SenderAvatar: View {
+    @Environment(\.era) private var era
+    let name: String
+    let photo: Data?
+    let side: CGFloat
+
+    var body: some View {
+        let image = photo.flatMap { data -> CGImage? in
+            CGImageSourceCreateWithData(data as CFData, nil).flatMap { PhotoLoader.thumbnail(source: $0, maxPixel: 160) }
+        }
+        let initials = String(name.split(separator: " ").prefix(2).compactMap { $0.first(where: \.isLetter) }).uppercased()
+        ZStack {
+            if let image {
+                Image(decorative: image, scale: 1).resizable().scaledToFill()
+            } else {
+                LinearGradient(colors: [Color(hex: 0xA5ABB8), Color(hex: 0x858B98)], startPoint: .top, endPoint: .bottom)
+                Text(initials.isEmpty ? "?" : initials)
+                    .font(.system(size: side * 0.4, weight: .semibold, design: .rounded))
+                    .foregroundStyle(.white)
+            }
+        }
+        .frame(width: side, height: side)
+        .clipShape(era == .classic ? AnyShape(.rect(cornerRadius: side * 0.18)) : AnyShape(.circle))
+        .accessibilityLabel(name)
     }
 }

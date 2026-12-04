@@ -67,6 +67,8 @@ struct WrappedStats: Identifiable, Sendable, Codable {
     var addresses: [String]?
     /// Sender handle → first name, so faded context messages can say who sent them.
     var senderNames: [String: String]?
+    /// Sender handle → small contact photo (JPEG), shown beside their bubbles like a group chat.
+    var senderPhotos: [String: Data]?
     /// You first, then the people in the thread. Optional so older wrap files still open.
     var avatars: [Avatar]?
     /// Messages right after the first text, shown faded for context.

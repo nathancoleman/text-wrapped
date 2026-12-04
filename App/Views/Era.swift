@@ -85,7 +85,11 @@ private struct StaticRenderKey: EnvironmentKey { static let defaultValue = false
 struct SenderDirectory {
     var names: [String: String] = [:]
     var fallback = "Them"
+    var photos: [String: Data] = [:]
+    /// For one-on-one threads (and older wraps): the friend's photo from the first page.
+    var fallbackPhoto: Data?
     func name(for m: ChatMessage) -> String { m.isFromMe ? "You" : names[m.sender] ?? fallback }
+    func photo(for m: ChatMessage) -> Data? { photos[m.sender] ?? (names.count <= 1 ? fallbackPhoto : nil) }
 }
 private struct SenderDirectoryKey: EnvironmentKey { static let defaultValue = SenderDirectory() }
 
