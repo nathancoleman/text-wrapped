@@ -463,3 +463,18 @@ final class YearInTextTests: XCTestCase {
         XCTAssertEqual(y.pages.last, .summary)
     }
 }
+
+final class YearFileTests: XCTestCase {
+    func testYearRoundTripsThroughAWrapFile() throws {
+        let year = DemoThread.year(2025)
+        let url = FileManager.default.temporaryDirectory.appending(path: WrapArchive.fileName(for: year))
+        defer { try? FileManager.default.removeItem(at: url) }
+        try WrapArchive.data(for: year).write(to: url)
+        guard case .year(let back) = try WrapArchive.content(url) else { return XCTFail("expected a year") }
+        XCTAssertEqual(back.year, 2025)
+        XCTAssertEqual(back.total, year.total)
+        XCTAssertEqual(back.top.map(\.title), year.top.map(\.title))
+        XCTAssertNotNil(back.top.first?.avatars)
+        XCTAssertThrowsError(try WrapArchive.read(url), "a year file isn't a thread wrap")
+    }
+}

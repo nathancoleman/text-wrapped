@@ -430,8 +430,7 @@ struct AwardsCard: View {
             VStack(spacing: 10) {
                 ForEach(Array(stats.awards.enumerated()), id: \.element.id) { i, award in
                     HStack(spacing: 14) {
-                        Image(systemName: award.symbol).font(.system(size: 20, weight: .bold)).frame(width: 40, height: 40)
-                            .eraPanel(radius: 20)
+                        AwardWinners(stats: stats, award: award)
                         VStack(alignment: .leading, spacing: 2) {
                             Text(award.title).font(.label(13, .heavy)).textCase(.uppercase).tracking(0.8).opacity(0.75)
                             Text(award.winner).font(.label(20, .black)).fixedSize(horizontal: false, vertical: true)
@@ -473,5 +472,36 @@ struct SenderAvatar: View {
         .frame(width: side, height: side)
         .clipShape(era == .classic ? AnyShape(.rect(cornerRadius: side * 0.18)) : AnyShape(.circle))
         .accessibilityLabel(name)
+    }
+}
+
+/// The winner's photo (overlapping photos for a tie) with the award's icon as a badge.
+struct AwardWinners: View {
+    let stats: WrappedStats
+    let award: Award
+
+    var body: some View {
+        let ids = award.winnerIDs.isEmpty ? [] : Array(award.winnerIDs.prefix(3))
+        ZStack(alignment: .bottomTrailing) {
+            if ids.isEmpty {
+                Image(systemName: award.symbol).font(.system(size: 20, weight: .bold)).frame(width: 52, height: 52).eraPanel(radius: 26)
+            } else {
+                HStack(spacing: -18) {
+                    ForEach(Array(ids.enumerated()), id: \.offset) { i, id in
+                        SenderAvatar(name: stats.name(forPerson: id), photo: stats.photo(forPerson: id), side: ids.count > 1 ? 40 : 52)
+                            .overlay(Circle().stroke(.white.opacity(0.9), lineWidth: 2))
+                            .zIndex(Double(ids.count - i))
+                    }
+                }
+                Image(systemName: award.symbol)
+                    .font(.system(size: 11, weight: .bold))
+                    .foregroundStyle(.white)
+                    .frame(width: 22, height: 22)
+                    .background(Circle().fill(.black.opacity(0.55)))
+                    .overlay(Circle().stroke(.white.opacity(0.9), lineWidth: 1.5))
+                    .offset(x: 4, y: 4)
+            }
+        }
+        .frame(minWidth: 52, minHeight: 52)
     }
 }

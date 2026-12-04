@@ -76,6 +76,10 @@ targets:
       - App/Views/StoryView.swift
       - App/Views/StoryCards.swift
       - App/Views/MomentCards.swift
+      - App/Views/YearViews.swift
+      - App/Data/YearInText.swift
+      - App/Data/MessagesDatabase.swift
+      - App/Data/AttributedBodyDecoder.swift
     info:
       path: MessagesExtension/Info.plist
       properties:

@@ -65,6 +65,7 @@ struct RootView: View {
             let year = UserDefaults.standard.integer(forKey: "demoYear")
             if year > 0 {
                 yearStory = await Task.detached { DemoThread.year(year) }.value
+                if let yearStory { model.keep(yearStory) }
             } else if UserDefaults.standard.object(forKey: "demoPage") != nil {
                 open(DemoThread.conversation)
             }
@@ -88,7 +89,11 @@ struct RootView: View {
         Task {
             defer { building = nil }
             do {
-                story = receive ? try await model.receiveWrap(url) : try await model.openWrap(url)
+                let content = receive ? try await model.receiveWrap(url) : try await model.openContent(url)
+                switch content {
+                case .thread(let stats): story = stats
+                case .year(let year): yearStory = year
+                }
             } catch {
                 self.error = "That wrap couldn't be opened. Try sending it from the Mac again."
             }

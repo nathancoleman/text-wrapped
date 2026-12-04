@@ -141,14 +141,37 @@ struct WrapPicker: View {
         send([copy])
     }
 
+    private func renderYear(_ year: YearInText, all: Bool) async -> [URL] {
+        let era = Era.of(year: year.year)
+        let dir = FileManager.default.temporaryDirectory.appending(path: "cards-\(UUID().uuidString)")
+        try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        let pages = all ? year.pages : [.summary]
+        var urls: [URL] = []
+        for (i, page) in pages.enumerated() {
+            working = all ? "Drawing card \(i + 1) of \(pages.count)…" : "Drawing your year…"
+            await Task.yield()
+            let image = page == .summary && !all
+                ? StoryRenderer.image(YearPoster(year: year, palette: YearPage.summary.palette))
+                : StoryRenderer.image(YearInTextCard(page: page, year: year).environment(\.era, era))
+            guard let data = image?.jpegData(compressionQuality: 0.88) else { continue }
+            let file = dir.appending(path: String(format: "%02d.jpg", i + 1))
+            if (try? data.write(to: file)) != nil { urls.append(file) }
+        }
+        return urls
+    }
+
     private func render(_ url: URL, all: Bool) {
         working = all ? "Drawing cards…" : "Drawing the recap…"
         Task { @MainActor in
             defer { working = nil }
             let scoped = url.startAccessingSecurityScopedResource()
-            let stats = try? WrapArchive.read(url)
+            let content = try? WrapArchive.content(url)
             if scoped { url.stopAccessingSecurityScopedResource() }
-            guard let stats else { return }
+            if case .year(let year) = content {
+                send(await renderYear(year, all: all))
+                return
+            }
+            guard case .thread(let stats) = content else { return }
             let pages = all ? stats.pages : [.summary]
             let dir = FileManager.default.temporaryDirectory.appending(path: "cards-\(UUID().uuidString)")
             try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)

@@ -233,7 +233,7 @@ final class AppModel {
     }
 
     /// Saves a wrap opened from AirDrop, Files, or Messages into the library and returns it.
-    func receiveWrap(_ url: URL) async throws -> WrappedStats {
+    func receiveWrap(_ url: URL) async throws -> WrapContent {
         let dir = Self.wrapsDirectory
         let saved = try await Task.detached(priority: .userInitiated) { () -> URL in
             let scoped = url.startAccessingSecurityScopedResource()
@@ -248,7 +248,13 @@ final class AppModel {
             return dest
         }.value
         loadSavedWraps()
-        return try await openWrap(saved)
+        return try await openContent(saved)
+    }
+
+    /// Saves a year in text so it's in the list and the iMessage app.
+    func keep(_ year: YearInText) {
+        guard let data = try? WrapArchive.data(for: year) else { return }
+        _ = try? saveWrap(data, named: "My \(year.year) in text")
     }
 
     /// Saves a wrap the Mac sent over the network and returns where it landed.
@@ -273,7 +279,12 @@ final class AppModel {
     }
 
     func openWrap(_ url: URL) async throws -> WrappedStats {
-        try await Task.detached(priority: .userInitiated) { try WrapArchive.read(url) }.value
+        guard case .thread(let stats) = try await openContent(url) else { throw WrapArchiveError.empty }
+        return stats
+    }
+
+    func openContent(_ url: URL) async throws -> WrapContent {
+        try await Task.detached(priority: .userInitiated) { try WrapArchive.content(url) }.value
     }
 
     func deleteWrap(_ url: URL) {

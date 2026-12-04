@@ -9,7 +9,20 @@ extension UTType {
 struct WrapFile: Codable {
     var version = 1
     var createdAt = Date()
-    var stats: WrappedStats
+    /// A thread's wrap...
+    var stats: WrappedStats?
+    /// ...or a whole year across every thread.
+    var year: YearInText?
+}
+
+enum WrapContent {
+    case thread(WrappedStats)
+    case year(YearInText)
+}
+
+enum WrapArchiveError: LocalizedError {
+    case empty
+    var errorDescription: String? { "That file doesn't contain a wrap." }
 }
 
 enum WrapArchive {
@@ -19,13 +32,34 @@ enum WrapArchive {
         return try encoder.encode(WrapFile(stats: stats))
     }
 
-    static func read(_ url: URL) throws -> WrappedStats {
+    static func data(for year: YearInText) throws -> Data {
+        let encoder = JSONEncoder()
+        encoder.dateEncodingStrategy = .iso8601
+        return try encoder.encode(WrapFile(year: year))
+    }
+
+    static func content(_ url: URL) throws -> WrapContent {
         let decoder = JSONDecoder()
         decoder.dateDecodingStrategy = .iso8601
-        var stats = try decoder.decode(WrapFile.self, from: Data(contentsOf: url)).stats
-        stats.id = UUID()
+        let file = try decoder.decode(WrapFile.self, from: Data(contentsOf: url))
+        if var stats = file.stats {
+            stats.id = UUID()
+            return .thread(stats)
+        }
+        if var year = file.year {
+            year.id = UUID()
+            return .year(year)
+        }
+        throw WrapArchiveError.empty
+    }
+
+    /// A thread's wrap (throws for a year file).
+    static func read(_ url: URL) throws -> WrappedStats {
+        guard case .thread(let stats) = try content(url) else { throw WrapArchiveError.empty }
         return stats
     }
+
+    static func fileName(for year: YearInText) -> String { "My \(year.year) in text.textwrap" }
 
     /// Writes the wrap to a temporary file named after the thread, ready to AirDrop or save.
     static func writeTemporary(_ stats: WrappedStats) throws -> URL {

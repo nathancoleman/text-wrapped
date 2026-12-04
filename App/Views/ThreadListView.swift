@@ -154,8 +154,8 @@ struct WrapRow: View {
     var body: some View {
         HStack(spacing: 14) {
             ZStack {
-                Circle().fill(LinearGradient(colors: Palette.electric.colors, startPoint: .topLeading, endPoint: .bottomTrailing))
-                Image(systemName: "gift.fill").font(.system(size: 18, weight: .bold))
+                Circle().fill(LinearGradient(colors: (isYear ? Palette.sunset : Palette.electric).colors, startPoint: .topLeading, endPoint: .bottomTrailing))
+                Image(systemName: isYear ? "calendar" : "gift.fill").font(.system(size: 18, weight: .bold))
             }
             .frame(width: 48, height: 48)
             VStack(alignment: .leading, spacing: 3) {
@@ -168,6 +168,8 @@ struct WrapRow: View {
         .padding(.vertical, 4)
         .foregroundStyle(.white)
     }
+
+    private var isYear: Bool { url.lastPathComponent.hasPrefix("My ") && url.lastPathComponent.hasSuffix(" in text.textwrap") }
 
     private var subtitle: String {
         let date = (try? url.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate) ?? Date()

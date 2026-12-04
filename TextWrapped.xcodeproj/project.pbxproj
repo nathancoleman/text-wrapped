@@ -11,14 +11,17 @@
 		0E3D0DD1A8C5D3A0DAA50A2C /* YearInText.swift in Sources */ = {isa = PBXBuildFile; fileRef = D5F32F56D7A6DBCF5352B406 /* YearInText.swift */; };
 		0F2A6DC534B8A002AFCF899F /* HomeView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B1F3A7CCD6B49DBCAD0D46BC /* HomeView.swift */; };
 		0F7DDF3DCFE96898D1A370AA /* AppModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8CD1838378F542A5EA01B8F3 /* AppModel.swift */; };
+		100BB07432C7CC9136C56B30 /* AttributedBodyDecoder.swift in Sources */ = {isa = PBXBuildFile; fileRef = FAB5A7919D2B2DDA38D25AAC /* AttributedBodyDecoder.swift */; };
 		1B40AE1E22D563B959DBCFBA /* MessagesViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = E998D7664426EB5AD53710B2 /* MessagesViewController.swift */; };
 		1E4464FBAEED07ACE9F21EFA /* MomentCards.swift in Sources */ = {isa = PBXBuildFile; fileRef = CB3CDC4DD842161D609D1924 /* MomentCards.swift */; };
 		202B031B3A978E5158BC7685 /* Era.swift in Sources */ = {isa = PBXBuildFile; fileRef = AD1E999ABCA7336B2B0AD189 /* Era.swift */; };
 		204CAF6A7343F0F0D6E8669D /* StoryView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 46D19DB0F028DBACA1F29CE2 /* StoryView.swift */; };
 		209D0A60E31827D027C375AF /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 8336EFF75648CFDD4A89DA77 /* Assets.xcassets */; };
+		23C73F8AE5E2CFA1390E3EB8 /* YearInText.swift in Sources */ = {isa = PBXBuildFile; fileRef = D5F32F56D7A6DBCF5352B406 /* YearInText.swift */; };
 		2A3804241810E64B992E9EAB /* RemoteServer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4958BEAD259CACCE93693F9D /* RemoteServer.swift */; };
 		2B65442906BDDF5ECF8E6024 /* ThreadListView.swift in Sources */ = {isa = PBXBuildFile; fileRef = DDA4E28FFA748C2831CBBE26 /* ThreadListView.swift */; };
 		30364E5AA15BB142CAE0DE6E /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 8336EFF75648CFDD4A89DA77 /* Assets.xcassets */; };
+		31AC5C82BC4BA8E3776F5F9F /* YearInTextButton.swift in Sources */ = {isa = PBXBuildFile; fileRef = 36F1866F18B4A31A31BF9B52 /* YearInTextButton.swift */; };
 		32276056B634F90A2BAB0E58 /* RemoteProtocol.swift in Sources */ = {isa = PBXBuildFile; fileRef = 576B7AE8E271FA52BEFD7902 /* RemoteProtocol.swift */; };
 		3330A0AF716E9FF72A29485E /* YearInText.swift in Sources */ = {isa = PBXBuildFile; fileRef = D5F32F56D7A6DBCF5352B406 /* YearInText.swift */; };
 		349BE2482D01AD64F2749F93 /* RemoteViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4BF468715BE98BCDFEC17815 /* RemoteViews.swift */; };
@@ -50,6 +53,7 @@
 		7BD01A5E63E84DB281D216C0 /* Moments.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6E45FC40366F519F73D64A1A /* Moments.swift */; };
 		7EF03190AE0EBA46D9C23840 /* RemoteClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = 625512E00BE4962207DC67BA /* RemoteClient.swift */; };
 		834A23DF4DD1AE821E17A077 /* ChatMessage.swift in Sources */ = {isa = PBXBuildFile; fileRef = BD3C73CEE92985B482EE802A /* ChatMessage.swift */; };
+		85EE51E6F03E5DEE1B26692E /* YearViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6385A0D32138DE6F2798A9A3 /* YearViews.swift */; };
 		877C3AF6F93964B6C1767CCF /* MomentCards.swift in Sources */ = {isa = PBXBuildFile; fileRef = CB3CDC4DD842161D609D1924 /* MomentCards.swift */; };
 		8A8525C5D74ABB03EECC34E1 /* MessagesDatabase.swift in Sources */ = {isa = PBXBuildFile; fileRef = A04B1EB0060BBC8D318AF471 /* MessagesDatabase.swift */; };
 		8B0DBBA513D0265948227650 /* HomeView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B1F3A7CCD6B49DBCAD0D46BC /* HomeView.swift */; };
@@ -60,6 +64,7 @@
 		98E7BBA990E1A14C1B73CBFD /* libsqlite3.tbd in Frameworks */ = {isa = PBXBuildFile; fileRef = BE66194E4EA1E62F03DF9BE1 /* libsqlite3.tbd */; };
 		9AA901718AD6981138B3D3A6 /* RemoteProtocol.swift in Sources */ = {isa = PBXBuildFile; fileRef = 576B7AE8E271FA52BEFD7902 /* RemoteProtocol.swift */; };
 		9B0141E6C6FD63C2EE4D39CE /* Moments.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6E45FC40366F519F73D64A1A /* Moments.swift */; };
+		A2F0E7AA2B7407C881A694C1 /* MessagesDatabase.swift in Sources */ = {isa = PBXBuildFile; fileRef = A04B1EB0060BBC8D318AF471 /* MessagesDatabase.swift */; };
 		A8BE0CE3AD100D7B20E66D03 /* StoryCards.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5F7E2F090F2B1E40F1F740C0 /* StoryCards.swift */; };
 		AE71B676252B13CF9F0FDCC1 /* StoryCards.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5F7E2F090F2B1E40F1F740C0 /* StoryCards.swift */; };
 		B350F3E18B1AE92A7AB2D8C4 /* TextWrappedApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4F7A383C89FA50AF5DA7C86C /* TextWrappedApp.swift */; };
@@ -67,6 +72,7 @@
 		B7BCF8E61ACE8CA2A941E898 /* RemoteServer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4958BEAD259CACCE93693F9D /* RemoteServer.swift */; };
 		BEE2287BD53A0CFFEC1A869A /* MacRootView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2607E688833AA79A43CE3FEE /* MacRootView.swift */; };
 		C1FC8F945594469E7E2E2F17 /* DemoThread.swift in Sources */ = {isa = PBXBuildFile; fileRef = 82C3F089C8DDE08C8D5BF19A /* DemoThread.swift */; };
+		CCAA50FA2386D52FD3C7A25F /* YearInTextButton.swift in Sources */ = {isa = PBXBuildFile; fileRef = 36F1866F18B4A31A31BF9B52 /* YearInTextButton.swift */; };
 		DDA48DE3832FCB5ECCB9A53B /* Habits.swift in Sources */ = {isa = PBXBuildFile; fileRef = 94859594F7A85B8C7CC9A3CD /* Habits.swift */; };
 		E05EAA62C127415EBF73CB8A /* WrapArchive.swift in Sources */ = {isa = PBXBuildFile; fileRef = 799EDD3C5027709586A221E6 /* WrapArchive.swift */; };
 		E420A84F8329509208DA28D0 /* ChatMessage.swift in Sources */ = {isa = PBXBuildFile; fileRef = BD3C73CEE92985B482EE802A /* ChatMessage.swift */; };
@@ -116,6 +122,7 @@
 		0BCBF92101F7F3081605BB79 /* TextWrappedTests.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = TextWrappedTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		2607E688833AA79A43CE3FEE /* MacRootView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacRootView.swift; sourceTree = "<group>"; };
 		35A3BB44EDF9E991FB73B74C /* TextWrappedMac.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = TextWrappedMac.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		36F1866F18B4A31A31BF9B52 /* YearInTextButton.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = YearInTextButton.swift; sourceTree = "<group>"; };
 		38FD2C38FB32F9D1D9235FE5 /* TextWrappedMessages.appex */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = "wrapper.app-extension"; path = TextWrappedMessages.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 		3EF34759E4F6E1E66FEE5269 /* WrappedStats.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WrappedStats.swift; sourceTree = "<group>"; };
 		449368AD1EFD0BC875BA702C /* Design.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Design.swift; sourceTree = "<group>"; };
@@ -202,6 +209,7 @@
 				46D19DB0F028DBACA1F29CE2 /* StoryView.swift */,
 				DDA4E28FFA748C2831CBBE26 /* ThreadListView.swift */,
 				012783FDDC8A0DC42A01933B /* ThreadSort.swift */,
+				36F1866F18B4A31A31BF9B52 /* YearInTextButton.swift */,
 				6385A0D32138DE6F2798A9A3 /* YearViews.swift */,
 			);
 			path = Views;
@@ -480,6 +488,7 @@
 				E05EAA62C127415EBF73CB8A /* WrapArchive.swift in Sources */,
 				4BFD1EDDC9A47F9510C546B6 /* WrappedStats.swift in Sources */,
 				0E3D0DD1A8C5D3A0DAA50A2C /* YearInText.swift in Sources */,
+				CCAA50FA2386D52FD3C7A25F /* YearInTextButton.swift in Sources */,
 				402E192F77C807327D00BE12 /* YearViews.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
@@ -513,6 +522,7 @@
 				713A6DC218DE1CD344B8AB2F /* WrapArchive.swift in Sources */,
 				3CDA91FB04E011562CB5FF55 /* WrappedStats.swift in Sources */,
 				3330A0AF716E9FF72A29485E /* YearInText.swift in Sources */,
+				31AC5C82BC4BA8E3776F5F9F /* YearInTextButton.swift in Sources */,
 				34FC66E60A59C93BAD9C0CDF /* YearViews.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
@@ -521,10 +531,12 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				100BB07432C7CC9136C56B30 /* AttributedBodyDecoder.swift in Sources */,
 				834A23DF4DD1AE821E17A077 /* ChatMessage.swift in Sources */,
 				3FBC0E9041D690C355D28A20 /* Design.swift in Sources */,
 				FC02D8A83889EBE0F499342B /* Era.swift in Sources */,
 				75E305FA382C0520320B68CD /* Habits.swift in Sources */,
+				A2F0E7AA2B7407C881A694C1 /* MessagesDatabase.swift in Sources */,
 				1B40AE1E22D563B959DBCFBA /* MessagesViewController.swift in Sources */,
 				1E4464FBAEED07ACE9F21EFA /* MomentCards.swift in Sources */,
 				9810299287A5C5ED27A519C2 /* Moments.swift in Sources */,
@@ -532,6 +544,8 @@
 				65AACB7350C80AEC62509C6F /* StoryView.swift in Sources */,
 				061EAB848902CA9DE2E4078E /* WrapArchive.swift in Sources */,
 				57115D529D328072CC5E3036 /* WrappedStats.swift in Sources */,
+				23C73F8AE5E2CFA1390E3EB8 /* YearInText.swift in Sources */,
+				85EE51E6F03E5DEE1B26692E /* YearViews.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

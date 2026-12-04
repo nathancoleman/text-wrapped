@@ -45,6 +45,8 @@ struct Award: Identifiable, Sendable, Codable {
     var symbol: String
     var winner: String
     var detail: String
+    /// Who won ("" is you), for their photos. More than one when tied.
+    var winnerIDs: [String] = []
     var id: String { title }
 }
 
@@ -123,7 +125,8 @@ extension WrappedStats {
             guard let best = (lowerWins ? scored.map(\.1).min() : scored.map(\.1).max()) else { return }
             // You first, then by how much they text.
             let winners = scored.filter { $0.1 == best }.map(\.0).sorted { $0.isMe != $1.isMe ? $0.isMe : $0.messages > $1.messages }
-            list.append(Award(title: title, symbol: symbol, winner: Self.names(winners.map(\.name)), detail: detail(best)))
+            list.append(Award(title: title, symbol: symbol, winner: Self.names(winners.map(\.name)), detail: detail(best),
+                              winnerIDs: winners.map(\.id)))
         }
         add("The Novelist", "text.book.closed.fill", { $0.messages >= 20 ? Double($0.words) / Double($0.messages) : nil }) { String(format: "%.1f words a text", $0) }
         add("The Speed Demon", "bolt.fill", { $0.replyCount >= 10 ? $0.medianReply : nil }, lowerWins: true) { "replies in \(Format.duration($0))" }
@@ -138,6 +141,17 @@ extension WrappedStats {
         add("The Apologizer", "hands.sparkles.fill", { Double($0.apologies) }) { "said sorry \(Int($0).formatted()) times" }
         add("The Laugher", "face.smiling.inverse", { Double($0.laughs) }) { "\(Int($0).formatted()) hahas and 😂s" }
         return list
+    }
+
+    /// The photo for a person in `people`: yours, theirs, or a group member's.
+    func photo(forPerson id: String) -> Data? {
+        if id.isEmpty { return avatars?.first(where: \.isMe)?.imageData }
+        if let photo = senderPhotos?[id] { return photo }
+        return isGroup ? nil : avatars?.first(where: { !$0.isMe })?.imageData
+    }
+
+    func name(forPerson id: String) -> String {
+        people?.first { $0.id == id }?.name ?? (id.isEmpty ? "You" : otherName)
     }
 
     /// "Ana", "Ana and Ben", "You, Ana, and Ben".

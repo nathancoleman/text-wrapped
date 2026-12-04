@@ -43,7 +43,7 @@ A story about your whole year across every thread: texts sent and received, your
 
 ![Year in text](docs/year.jpg)
 
-On the Mac, pick a year under **Your year in text** in the sidebar. On a paired iPhone, tap **Your year in text** (hold for earlier years) and the Mac builds it.
+On the Mac, pick a year under **Your year in text** in the sidebar. On a paired iPhone, tap **Your year in text** (hold for earlier years) and the Mac builds it. Years are saved on the iPhone as "My 2026 in text" next to your thread wraps, so you can replay them or send them from the iMessage app.
 
 ## Picking a thread
 
