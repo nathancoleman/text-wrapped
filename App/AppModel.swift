@@ -9,6 +9,8 @@ final class AppModel {
         case loading(String)
         case ready
         case failed(String)
+        /// macOS: the app needs Full Disk Access to read ~/Library/Messages.
+        case needsAccess
     }
 
     var phase: Phase = .empty
@@ -16,13 +18,22 @@ final class AppModel {
     private var database: MessagesDatabase?
     private let contacts = ContactResolver()
 
+    #if os(iOS)
     static var storedURL: URL { URL.documentsDirectory.appending(path: "chat.db") }
+    #else
+    static var storedURL: URL { URL.applicationSupportDirectory.appending(path: "TextWrapped/chat.db") }
+    static var liveURL: URL { FileManager.default.homeDirectoryForCurrentUser.appending(path: "Library/Messages/chat.db") }
+    #endif
 
     var hasImport: Bool { database != nil }
 
     func start() async {
+        #if os(macOS)
+        await refreshLocal()
+        #else
         guard database == nil, FileManager.default.fileExists(atPath: Self.storedURL.path) else { return }
         await open(Self.storedURL)
+        #endif
     }
 
     func importFile(_ url: URL) async {
@@ -67,6 +78,40 @@ final class AppModel {
             phase = .failed(error.localizedDescription)
         }
     }
+
+    #if os(macOS)
+    /// Snapshots the live Messages database on this Mac and opens the snapshot.
+    func refreshLocal() async {
+        phase = .loading("Reading Messages on this Mac…")
+        let src = Self.liveURL
+        let dest = Self.storedURL
+        let access = await Task.detached { MessagesDatabase.checkReadable(src) }.value
+        switch access {
+        case .denied:
+            phase = .needsAccess
+            return
+        case .missing:
+            phase = .failed("There's no Messages history on this Mac. Turn on Messages in iCloud, or import a chat.db file.")
+            return
+        case .ok:
+            break
+        }
+        do {
+            try await Task.detached(priority: .userInitiated) {
+                try FileManager.default.createDirectory(at: dest.deletingLastPathComponent(), withIntermediateDirectories: true)
+                try MessagesDatabase.snapshot(from: src, to: dest)
+                var values = URLResourceValues()
+                values.isExcludedFromBackup = true
+                var mutable = dest
+                try? mutable.setResourceValues(values)
+            }.value
+            database = nil
+            await open(dest)
+        } catch {
+            phase = .failed(error.localizedDescription)
+        }
+    }
+    #endif
 
     func wrapped(for conversation: Conversation) async throws -> WrappedStats {
         let contacts = contacts

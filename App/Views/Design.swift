@@ -126,3 +126,13 @@ enum Format {
         whole == 0 ? 0 : Int((Double(part) / Double(whole) * 100).rounded())
     }
 }
+
+#if os(iOS)
+import UIKit
+typealias PlatformImage = UIImage
+extension Image { init(platformImage: PlatformImage) { self.init(uiImage: platformImage) } }
+#else
+import AppKit
+typealias PlatformImage = NSImage
+extension Image { init(platformImage: PlatformImage) { self.init(nsImage: platformImage) } }
+#endif

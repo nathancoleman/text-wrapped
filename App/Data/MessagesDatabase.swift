@@ -152,6 +152,44 @@ final class MessagesDatabase: @unchecked Sendable {
         return result
     }
 
+    // MARK: - Live database (macOS)
+
+    enum Access { case ok, denied, missing }
+
+    /// The Messages folder is protected by Full Disk Access; a denied open fails with EPERM.
+    static func checkReadable(_ url: URL) -> Access {
+        let fd = Darwin.open(url.path, O_RDONLY)
+        if fd >= 0 {
+            close(fd)
+            return .ok
+        }
+        return errno == ENOENT ? .missing : .denied
+    }
+
+    /// Copies a live (WAL-mode, in-use) database into a standalone file with SQLite's online backup API,
+    /// so the snapshot includes messages still sitting in the write-ahead log.
+    static func snapshot(from source: URL, to destination: URL) throws {
+        var src: OpaquePointer?
+        var dst: OpaquePointer?
+        defer {
+            sqlite3_close(src)
+            sqlite3_close(dst)
+        }
+        guard sqlite3_open_v2(source.path, &src, SQLITE_OPEN_READONLY, nil) == SQLITE_OK else {
+            throw MessagesDatabaseError.cannotOpen(src.map { String(cString: sqlite3_errmsg($0)) } ?? "unknown error")
+        }
+        try? FileManager.default.removeItem(at: destination)
+        guard sqlite3_open(destination.path, &dst) == SQLITE_OK else {
+            throw MessagesDatabaseError.cannotOpen(dst.map { String(cString: sqlite3_errmsg($0)) } ?? "unknown error")
+        }
+        guard let backup = sqlite3_backup_init(dst, "main", src, "main") else {
+            throw MessagesDatabaseError.query(String(cString: sqlite3_errmsg(dst)))
+        }
+        let rc = sqlite3_backup_step(backup, -1)
+        sqlite3_backup_finish(backup)
+        guard rc == SQLITE_DONE else { throw MessagesDatabaseError.query(String(cString: sqlite3_errstr(rc))) }
+    }
+
     // MARK: - SQLite helpers
 
     /// chat.db stores dates as seconds (older) or nanoseconds (newer) since 2001-01-01.

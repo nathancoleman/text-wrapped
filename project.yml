@@ -42,6 +42,37 @@ targets:
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
 
+  TextWrappedMac:
+    type: application
+    platform: macOS
+    deploymentTarget: "15.0"
+    sources:
+      - App
+    dependencies:
+      - sdk: libsqlite3.tbd
+    info:
+      path: Mac/Info.plist
+      properties:
+        CFBundleName: Text Wrapped
+        CFBundleDisplayName: Text Wrapped
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        LSApplicationCategoryType: public.app-category.lifestyle
+        NSHumanReadableCopyright: Copyright © 2026 Nathan Coleman. MIT License.
+        NSContactsUsageDescription: Text Wrapped matches phone numbers and emails in your Messages history to names. Contacts never leave your Mac.
+    entitlements:
+      path: Mac/TextWrapped.entitlements
+      properties:
+        com.apple.security.personal-information.addressbook: true
+    settings:
+      base:
+        PRODUCT_NAME: Text Wrapped
+        PRODUCT_BUNDLE_IDENTIFIER: dev.nathancoleman.TextWrapped.mac
+        CODE_SIGN_STYLE: Automatic
+        ENABLE_HARDENED_RUNTIME: true
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
+
   TextWrappedTests:
     type: bundle.unit-test
     platform: iOS
@@ -63,3 +94,7 @@ schemes:
     test:
       targets:
         - TextWrappedTests
+  TextWrappedMac:
+    build:
+      targets:
+        TextWrappedMac: all

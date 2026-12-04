@@ -1,5 +1,6 @@
 import SwiftUI
 
+#if os(iOS)
 struct ThreadListView: View {
     @Environment(AppModel.self) private var model
     let onPick: (Conversation) -> Void
@@ -41,7 +42,9 @@ struct ThreadListView: View {
     }
 }
 
-private struct ThreadRow: View {
+#endif
+
+struct ThreadRow: View {
     let conversation: Conversation
 
     private static let palettes: [Palette] = [.sunset, .electric, .lime, .ocean, .candy, .ember, .mint]

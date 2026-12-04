@@ -49,8 +49,12 @@ struct StoryView: View {
     @Environment(\.dismiss) private var dismiss
     @State private var index: Int
 
-    init(stats: WrappedStats, startIndex: Int = 0) {
+    /// Embedded stories (the Mac detail pane) have no close button and loop back to the start.
+    let embedded: Bool
+
+    init(stats: WrappedStats, startIndex: Int = 0, embedded: Bool = false) {
         self.stats = stats
+        self.embedded = embedded
         _index = State(initialValue: min(max(startIndex, 0), stats.pages.count - 1))
     }
 
@@ -66,7 +70,7 @@ struct StoryView: View {
                         if location.x < geo.size.width * 0.3 { step(-1, count: pages.count) } else { step(1, count: pages.count) }
                     }
                     .gesture(DragGesture(minimumDistance: 30).onEnded { value in
-                        if value.translation.height > 120 { dismiss() }
+                        if value.translation.height > 120, !embedded { dismiss() }
                     })
 
                 VStack(spacing: 14) {
@@ -80,8 +84,11 @@ struct StoryView: View {
                     HStack {
                         Text("TEXT WRAPPED").font(.label(12, .heavy)).tracking(2)
                         Spacer()
-                        Button { dismiss() } label: {
-                            Image(systemName: "xmark").font(.system(size: 15, weight: .bold)).padding(8)
+                        if !embedded {
+                            Button { dismiss() } label: {
+                                Image(systemName: "xmark").font(.system(size: 15, weight: .bold)).padding(8)
+                            }
+                            .buttonStyle(.plain)
                         }
                     }
                 }
@@ -91,14 +98,25 @@ struct StoryView: View {
                 .padding(.top, 6)
             }
         }
+        .focusable()
+        .focusEffectDisabled()
+        .onKeyPress(.rightArrow) { step(1, count: pages.count); return .handled }
+        .onKeyPress(.space) { step(1, count: pages.count); return .handled }
+        .onKeyPress(.leftArrow) { step(-1, count: pages.count); return .handled }
+        .onKeyPress(.escape) { if embedded { return .ignored }; dismiss(); return .handled }
+        #if os(iOS)
         .statusBarHidden()
+        #endif
         .sensoryFeedback(.selection, trigger: index)
     }
 
     private func step(_ delta: Int, count: Int) {
         let next = index + delta
         guard next >= 0 else { return }
-        guard next < count else { dismiss(); return }
+        guard next < count else {
+            if embedded { withAnimation(.easeInOut(duration: 0.35)) { index = 0 } } else { dismiss() }
+            return
+        }
         withAnimation(.easeInOut(duration: 0.35)) { index = next }
     }
 }

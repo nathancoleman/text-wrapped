@@ -6,14 +6,32 @@ struct TextWrappedApp: App {
 
     var body: some Scene {
         WindowGroup {
+            #if os(iOS)
             RootView()
                 .environment(model)
                 .preferredColorScheme(.dark)
                 .task { await model.start() }
+            #else
+            MacRootView()
+                .environment(model)
+                .preferredColorScheme(.dark)
+                .frame(minWidth: 820, minHeight: 640)
+                .task { await model.start() }
+            #endif
         }
+        #if os(macOS)
+        .defaultSize(width: 1180, height: 920)
+        .commands {
+            CommandGroup(after: .newItem) {
+                Button("Reload Messages") { Task { await model.refreshLocal() } }
+                    .keyboardShortcut("r")
+            }
+        }
+        #endif
     }
 }
 
+#if os(iOS)
 struct RootView: View {
     @Environment(AppModel.self) private var model
     @State private var story: WrappedStats?
@@ -28,7 +46,7 @@ struct RootView: View {
                     ThreadListView(onPick: open)
                 case .loading(let message):
                     LoadingView(message: message)
-                case .empty, .failed:
+                case .empty, .failed, .needsAccess:
                     HomeView(onDemo: { open(DemoThread.conversation) })
                 }
             }
@@ -60,6 +78,8 @@ struct RootView: View {
         }
     }
 }
+
+#endif
 
 struct LoadingView: View {
     let message: String

@@ -144,6 +144,32 @@ final class MessagesDatabaseTests: XCTestCase {
         XCTAssertEqual(messages[0].sender, "5551234567")
     }
 
+    func testSnapshotIncludesUncheckpointedWAL() throws {
+        let dir = FileManager.default.temporaryDirectory.appending(path: "snap-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let live = dir.appending(path: "live.db"), copy = dir.appending(path: "copy.db")
+
+        // Keep a writer open so the row stays in the -wal file, like Messages does.
+        var writer: OpaquePointer?
+        sqlite3_open(live.path, &writer)
+        defer { sqlite3_close(writer) }
+        sqlite3_exec(writer, "PRAGMA journal_mode=WAL; PRAGMA wal_autocheckpoint=0; CREATE TABLE t (x TEXT); INSERT INTO t VALUES ('fresh');", nil, nil, nil)
+
+        XCTAssertEqual(MessagesDatabase.checkReadable(live), .ok)
+        XCTAssertEqual(MessagesDatabase.checkReadable(dir.appending(path: "nope.db")), .missing)
+        try MessagesDatabase.snapshot(from: live, to: copy)
+
+        var db: OpaquePointer?
+        sqlite3_open_v2("file:\(copy.path)?immutable=1", &db, SQLITE_OPEN_READONLY | SQLITE_OPEN_URI, nil)
+        defer { sqlite3_close(db) }
+        var stmt: OpaquePointer?
+        sqlite3_prepare_v2(db, "SELECT x FROM t", -1, &stmt, nil)
+        defer { sqlite3_finalize(stmt) }
+        XCTAssertEqual(sqlite3_step(stmt), SQLITE_ROW)
+        XCTAssertEqual(String(cString: sqlite3_column_text(stmt, 0)), "fresh")
+    }
+
     func testRejectsOtherDatabases() throws {
         let url = FileManager.default.temporaryDirectory.appending(path: "other-\(UUID().uuidString).db")
         defer { try? FileManager.default.removeItem(at: url) }

@@ -1,6 +1,8 @@
 import SwiftUI
 import UniformTypeIdentifiers
 
+#if os(iOS)
+
 struct HomeView: View {
     @Environment(AppModel.self) private var model
     let onDemo: () -> Void
@@ -84,7 +86,9 @@ struct HomeView: View {
     }
 }
 
-private struct Step: View {
+#endif
+
+struct Step: View {
     let n: Int
     let text: String
 

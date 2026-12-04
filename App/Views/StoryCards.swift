@@ -499,7 +499,7 @@ private struct YearsCard: View {
 private struct SummaryCard: View {
     let stats: WrappedStats
     let palette: Palette
-    @State private var poster: UIImage?
+    @State private var poster: PlatformImage?
 
     var body: some View {
         ZStack {
@@ -512,7 +512,7 @@ private struct SummaryCard: View {
                     .padding(.horizontal, 36)
                     .reveal(0.1)
                 if let poster {
-                    ShareLink(item: Image(uiImage: poster), preview: SharePreview("Text Wrapped", image: Image(uiImage: poster))) {
+                    ShareLink(item: Image(platformImage: poster), preview: SharePreview("Text Wrapped", image: Image(platformImage: poster))) {
                         Label("Share", systemImage: "square.and.arrow.up").frame(maxWidth: .infinity)
                     }
                     .buttonStyle(PillButtonStyle(filled: true))
@@ -528,7 +528,11 @@ private struct SummaryCard: View {
     @MainActor private func render() {
         let renderer = ImageRenderer(content: SummaryPoster(stats: stats, palette: palette, animatedBackground: false).frame(width: 360, height: 640))
         renderer.scale = 3
+        #if os(iOS)
         poster = renderer.uiImage
+        #else
+        poster = renderer.nsImage
+        #endif
     }
 }
 

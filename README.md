@@ -1,6 +1,6 @@
 # Text Wrapped
 
-A Wrapped-style recap of your entire Messages thread with one person (or group chat), on iPhone.
+A Wrapped-style recap of your entire Messages thread with one person (or group chat), for iPhone and Mac.
 
 ![Text Wrapped screenshots](docs/screenshots.jpg)
 
@@ -21,7 +21,11 @@ Pick a thread and tap through a story of it:
 
 Everything runs on your phone. No accounts, no servers, no analytics, no network requests. Contacts are read only to turn phone numbers into names. The imported database is stored in the app's sandbox, excluded from backups, and can be deleted from the thread list menu.
 
-## Getting your messages into the app
+## Mac
+
+The Mac app reads your Messages history directly, with no export step. On first launch it asks for **Full Disk Access** (System Settings → Privacy & Security → Full Disk Access → Text Wrapped), which macOS requires for anything that reads `~/Library/Messages`. It takes a private snapshot of `chat.db` with SQLite's backup API, so it never touches the live database. Pick a thread in the sidebar and use ← → or click to move through the story. ⌘R reloads.
+
+## Getting your messages onto iPhone
 
 iOS doesn't let apps read Messages, so Text Wrapped reads a copy of the Messages database.
 
@@ -44,7 +48,7 @@ xcodegen generate
 open TextWrapped.xcodeproj
 ```
 
-Set your own team in `project.yml` (`DEVELOPMENT_TEAM`) and change the bundle ID to run on a device. Run the tests with:
+Schemes: `TextWrapped` (iOS) and `TextWrappedMac` (macOS 15+). Set your own team in `project.yml` (`DEVELOPMENT_TEAM`) and change the bundle ID to run on a device. Run the tests with:
 
 ```bash
 xcodebuild test -project TextWrapped.xcodeproj -scheme TextWrapped -destination 'platform=iOS Simulator,name=iPhone 17 Pro'

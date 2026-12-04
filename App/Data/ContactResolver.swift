@@ -7,7 +7,10 @@ final class ContactResolver: @unchecked Sendable {
 
     func load() async {
         let status = CNContactStore.authorizationStatus(for: .contacts)
-        var granted = status == .authorized || status == .limited
+        var granted = status == .authorized
+        #if os(iOS)
+        granted = granted || status == .limited
+        #endif
         if status == .notDetermined {
             granted = (try? await CNContactStore().requestAccess(for: .contacts)) ?? false
         }
