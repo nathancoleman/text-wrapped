@@ -397,3 +397,29 @@ final class HabitsTests: XCTestCase {
         XCTAssertTrue(s.pages.contains(.leftOnRead) && s.pages.contains(.habits) && s.pages.contains(.awards))
     }
 }
+
+final class GroupAwardsTests: XCTestCase {
+    func testGroupAwardsNameAPerson() {
+        let names = ["1111111111": "Ana", "2222222222": "Ben"]
+        var messages: [ChatMessage] = []
+        var t = Date(timeIntervalSinceReferenceDate: 700_000_000)
+        func add(_ sender: String?, _ text: String, gap: TimeInterval = 60) {
+            t.addTimeInterval(gap)
+            messages.append(ChatMessage(guid: UUID().uuidString, date: t, isFromMe: sender == nil, sender: sender ?? "", text: text,
+                                        reaction: nil, hasAttachment: false))
+        }
+        for _ in 0..<30 {
+            add("1111111111", "this is a long and thoughtful message from ana about the plans for the weekend trip")
+            add("2222222222", "hahaha ok", gap: 30)
+            add(nil, "sorry, running late", gap: 90)
+            add("2222222222", "lol", gap: 3600)
+        }
+        let s = WrappedStats.compute(messages: messages, title: "Crew", otherName: "Crew", isGroup: true, nameFor: { names[$0] ?? "?" })
+        XCTAssertEqual(Set(s.people?.map(\.name) ?? []), ["You", "Ana", "Ben"])
+        let winners = Dictionary(uniqueKeysWithValues: s.awards.map { ($0.title, $0.winner) })
+        XCTAssertFalse(winners.values.contains("Everyone else"))
+        XCTAssertEqual(winners["The Novelist"], "Ana")
+        XCTAssertEqual(winners["The Apologizer"], "You")
+        XCTAssertEqual(winners["The Laugher"], "Ben")
+    }
+}

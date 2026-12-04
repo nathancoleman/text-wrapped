@@ -69,6 +69,8 @@ struct WrappedStats: Identifiable, Sendable, Codable {
     var senderNames: [String: String]?
     /// Sender handle → small contact photo (JPEG), shown beside their bubbles like a group chat.
     var senderPhotos: [String: Data]?
+    /// Per-person tallies (optional so older wraps still open).
+    var people: [PersonStats]?
     /// You first, then the people in the thread. Optional so older wrap files still open.
     var avatars: [Avatar]?
     /// Messages right after the first text, shown faded for context.
@@ -227,6 +229,7 @@ extension WrappedStats {
         stats.senderNames = Dictionary(Set(content.map(\.sender)).filter { !$0.isEmpty }.map { ($0, nameFor($0)) },
                                        uniquingKeysWith: { a, _ in a })
         stats.findHabits(sorted: sorted, content: content, calendar: calendar)
+        stats.findPeople(sorted: sorted, content: content, calendar: calendar, nameFor: nameFor)
         return stats
     }
 

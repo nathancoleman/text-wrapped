@@ -21,6 +21,25 @@ struct Habits: Sendable, Codable {
     var edited = 0
 }
 
+/// Tallies for one person in the thread (you, or one sender).
+struct PersonStats: Identifiable, Sendable, Codable {
+    var id: String
+    var name: String
+    var isMe: Bool
+    var messages = 0
+    var words = 0
+    var lateNight = 0
+    var attachments = 0
+    var reactions = 0
+    var laughs = 0
+    var doubleTexts = 0
+    var dayStarts = 0
+    var apologies = 0
+    var leftOnRead = 0
+    var medianReply: TimeInterval?
+    var replyCount = 0
+}
+
 struct Award: Identifiable, Sendable, Codable {
     var title: String
     var symbol: String
@@ -93,30 +112,87 @@ extension WrappedStats {
         them.habits = theirs
     }
 
-    /// Superlatives, each going to whoever wins it. Ties and empty categories are skipped.
+    /// Superlatives, each going to one person (you, or someone specific in a group). Ties and empty
+    /// categories are skipped.
     var awards: [Award] {
-        guard let a = me.habits, let b = them.habits else { return [] }
-        let other = isGroup ? "Everyone else" : otherName
+        let people = self.people ?? legacyPeople
+        guard people.count >= 2 else { return [] }
         var list: [Award] = []
-        func add(_ title: String, _ symbol: String, _ mine: Double, _ theirs: Double, lowerWins: Bool = false, detail: (Double) -> String) {
-            guard mine != theirs, max(mine, theirs) > 0 else { return }
-            let meWins = lowerWins ? (mine < theirs && mine > 0) || theirs == 0 : mine > theirs
-            list.append(Award(title: title, symbol: symbol, winner: meWins ? "You" : other, detail: detail(meWins ? mine : theirs)))
+        func add(_ title: String, _ symbol: String, _ value: (PersonStats) -> Double?, lowerWins: Bool = false, detail: (Double) -> String) {
+            let scored = people.compactMap { p in value(p).map { (p, $0) } }.filter { lowerWins ? $0.1 > 0 : $0.1 > 0 }
+            guard scored.count >= 2 || (!lowerWins && scored.count == 1) else { return }
+            let sorted = scored.sorted { lowerWins ? $0.1 < $1.1 : $0.1 > $1.1 }
+            if sorted.count >= 2, sorted[0].1 == sorted[1].1 { return }
+            list.append(Award(title: title, symbol: symbol, winner: sorted[0].0.name, detail: detail(sorted[0].1)))
         }
-        func avgWords(_ s: Side) -> Double { s.messages == 0 ? 0 : Double(s.words) / Double(s.messages) }
-        add("The Novelist", "text.book.closed.fill", avgWords(me), avgWords(them)) { String(format: "%.1f words a text", $0) }
-        if let m = me.medianReply, let t = them.medianReply {
-            add("The Speed Demon", "bolt.fill", m, t, lowerWins: true) { "replies in \(Format.duration($0))" }
+        add("The Novelist", "text.book.closed.fill", { $0.messages >= 20 ? Double($0.words) / Double($0.messages) : nil }) { String(format: "%.1f words a text", $0) }
+        add("The Speed Demon", "bolt.fill", { $0.replyCount >= 10 ? $0.medianReply : nil }, lowerWins: true) { "replies in \(Format.duration($0))" }
+        add("The Night Owl", "moon.stars.fill", { Double($0.lateNight) }) { "\(Int($0).formatted()) texts after midnight" }
+        add("The Paparazzi", "camera.fill", { Double($0.attachments) }) { "\(Int($0).formatted()) photos & files" }
+        add("The Hype Person", "heart.fill", { Double($0.reactions) }) { "\(Int($0).formatted()) tapbacks given" }
+        add("The Double Texter", "text.bubble.fill", { Double($0.doubleTexts) }) { "\(Int($0).formatted()) double texts" }
+        add("The Early Bird", "sunrise.fill", { Double($0.dayStarts) }) { "started \(Int($0).formatted()) days" }
+        if !isGroup, hasReadData {
+            add("The Ghost", "eye.slash.fill", { Double($0.leftOnRead) }) { "left on read \(Int($0).formatted()) times" }
         }
-        add("The Night Owl", "moon.stars.fill", Double(me.lateNight), Double(them.lateNight)) { "\(Int($0).formatted()) texts after midnight" }
-        add("The Paparazzi", "camera.fill", Double(me.attachments), Double(them.attachments)) { "\(Int($0).formatted()) photos & files" }
-        add("The Hype Person", "heart.fill", Double(me.reactionTotal), Double(them.reactionTotal)) { "\(Int($0).formatted()) tapbacks given" }
-        add("The Double Texter", "text.bubble.fill", Double(a.doubleTexts), Double(b.doubleTexts)) { "\(Int($0).formatted()) double texts" }
-        add("The Early Bird", "sunrise.fill", Double(a.dayStarts), Double(b.dayStarts)) { "started \(Int($0).formatted()) days" }
-        if hasReadData {
-            add("The Ghost", "eye.slash.fill", Double(a.leftOnRead), Double(b.leftOnRead)) { "left on read \(Int($0).formatted()) times" }
-        }
-        add("The Apologizer", "hands.sparkles.fill", Double(a.apologies), Double(b.apologies)) { "said sorry \(Int($0).formatted()) times" }
+        add("The Apologizer", "hands.sparkles.fill", { Double($0.apologies) }) { "said sorry \(Int($0).formatted()) times" }
+        add("The Laugher", "face.smiling.inverse", { Double($0.laughs) }) { "\(Int($0).formatted()) hahas and 😂s" }
         return list
+    }
+
+    /// Wraps made before per-person stats existed: you and them, as two people.
+    private var legacyPeople: [PersonStats] {
+        guard !isGroup, let a = me.habits, let b = them.habits else { return [] }
+        func person(_ s: Side, _ h: Habits, _ name: String, _ isMe: Bool) -> PersonStats {
+            PersonStats(id: isMe ? "" : "them", name: name, isMe: isMe, messages: s.messages, words: s.words, lateNight: s.lateNight,
+                        attachments: s.attachments, reactions: s.reactionTotal, laughs: s.laughs, doubleTexts: h.doubleTexts,
+                        dayStarts: h.dayStarts, apologies: h.apologies, leftOnRead: h.leftOnRead,
+                        medianReply: s.medianReply, replyCount: s.medianReply == nil ? 0 : 10)
+        }
+        return [person(me, a, "You", true), person(them, b, otherName, false)]
+    }
+
+    /// Per-person tallies, so group awards name an actual person.
+    mutating func findPeople(sorted: [ChatMessage], content: [ChatMessage], calendar: Calendar, nameFor: (String) -> String) {
+        var people: [String: PersonStats] = [:]
+        func key(_ m: ChatMessage) -> String { m.isFromMe ? "" : m.sender }
+        func touch(_ m: ChatMessage) {
+            let k = key(m)
+            if people[k] == nil { people[k] = PersonStats(id: k, name: m.isFromMe ? "You" : nameFor(m.sender), isMe: m.isFromMe) }
+        }
+        for m in sorted where m.reaction != nil {
+            touch(m); people[key(m)]!.reactions += 1
+        }
+        var replies: [String: [TimeInterval]] = [:]
+        var seenDays = Set<Date>()
+        for (i, m) in content.enumerated() {
+            touch(m)
+            let k = key(m)
+            people[k]!.messages += 1
+            if !m.text.isEmpty {
+                let words = TextAnalysis.words(in: m.text)
+                people[k]!.words += words.count
+                people[k]!.laughs += TextAnalysis.laughCount(text: m.text, words: words)
+                if words.contains(where: { ["sorry", "sry", "apologies", "apologize"].contains($0) }) { people[k]!.apologies += 1 }
+            }
+            if m.hasAttachment { people[k]!.attachments += 1 }
+            if calendar.component(.hour, from: m.date) < 4 { people[k]!.lateNight += 1 }
+            if seenDays.insert(calendar.startOfDay(for: m.date.addingTimeInterval(-4 * 3600))).inserted { people[k]!.dayStarts += 1 }
+            if i > 0 {
+                let prev = content[i - 1]
+                let gap = m.date.timeIntervalSince(prev.date)
+                if key(prev) == k, gap >= 20 * 60 { people[k]!.doubleTexts += 1 }
+                if key(prev) != k, gap < 12 * 3600 { replies[k, default: []].append(gap) }
+            }
+        }
+        for (k, times) in replies where !times.isEmpty {
+            people[k]?.medianReply = times.sorted()[times.count / 2]
+            people[k]?.replyCount = times.count
+        }
+        if !isGroup {
+            people[""]?.leftOnRead = me.habits?.leftOnRead ?? 0
+            for k in people.keys where k != "" { people[k]?.leftOnRead = them.habits?.leftOnRead ?? 0 }
+        }
+        self.people = people.values.sorted { $0.messages > $1.messages }
     }
 }

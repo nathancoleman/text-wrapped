@@ -43,7 +43,6 @@ struct StoryCard: View {
 }
 
 private extension WrappedStats {
-    var themLabel: String { isGroup ? "Everyone else" : otherName }
 }
 
 // MARK: - Cards
@@ -527,13 +526,22 @@ private struct ReactionsCard: View {
     let stats: WrappedStats
     let palette: Palette
 
+    private var laughLeader: String? {
+        if let people = stats.people {
+            let ranked = people.sorted { $0.laughs > $1.laughs }
+            guard let top = ranked.first, top.laughs > 0, ranked.count < 2 || ranked[1].laughs < top.laughs else { return nil }
+            return top.name
+        }
+        return stats.me.laughs >= stats.them.laughs ? "You" : stats.otherName
+    }
+
     var body: some View {
         CardScaffold(palette: palette, eyebrow: "Laughs & reactions") {
             let laughs = stats.me.laughs + stats.them.laughs
             if laughs > 0 {
                 CountUp(value: laughs).font(.display(90)).reveal(0.1)
                 Text("hahas, lols, and 😂s").font(.label(22, .bold)).reveal(0.3)
-                Text(stats.me.laughs >= stats.them.laughs ? "You laugh the most." : "\(stats.themLabel) laughs the most.")
+                Text(laughLeader.map { $0 == "You" ? "You laugh the most." : "\($0) laughs the most." } ?? "You all laugh a lot.")
                     .font(.label(19, .semibold)).opacity(0.85).reveal(0.6)
             }
             let reactions = Reaction.allCases.filter { (stats.me.reactions[$0] ?? 0) + (stats.them.reactions[$0] ?? 0) > 0 }.prefix(4)
