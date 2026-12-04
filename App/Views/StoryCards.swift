@@ -56,8 +56,8 @@ private struct IntroCard: View {
             }
             Text(stats.isGroup ? stats.title : "You &\n\(stats.otherName)")
                 .font(era.display(stats.isGroup ? 52 : 68))
-                .lineLimit(3)
                 .minimumScaleFactor(0.5)
+                .fixedSize(horizontal: false, vertical: true)
                 .eraEmboss(era)
                 .reveal(0.15)
             Text(intro).font(era.text(22, bold: true)).opacity(0.9).eraEmboss(era).reveal(0.45)
@@ -84,7 +84,7 @@ private struct FirstMessageCard: View {
     var body: some View {
         CardScaffold(palette: palette, eyebrow: "Where it started", barTitle: stats.isGroup ? stats.title : stats.otherName) {
             if let first = stats.firstMessage {
-                Text(Format.longDate(first.date)).font(era.display(44)).minimumScaleFactor(0.6).lineLimit(2).eraEmboss(era).reveal(0.15)
+                Text(Format.longDate(first.date)).font(era.display(44)).minimumScaleFactor(0.6).fixedSize(horizontal: false, vertical: true).eraEmboss(era).reveal(0.15)
                 VStack(spacing: 8) {
                     MessageBubble(message: first, caption: stats.firstMessageSender + " · " + first.date.formatted(date: .omitted, time: .shortened), size: 19)
                     ForEach(Array((stats.firstMessageAfter ?? []).prefix(3).enumerated()), id: \.offset) { _, m in
@@ -106,7 +106,7 @@ private struct FirstPhotoCard: View {
     var body: some View {
         if let photo = stats.firstPhoto {
             CardScaffold(palette: palette, eyebrow: "First photo", barTitle: "Photos") {
-                Text(Format.longDate(photo.date)).font(era.display(40)).minimumScaleFactor(0.6).lineLimit(2).eraEmboss(era).reveal(0.1)
+                Text(Format.longDate(photo.date)).font(era.display(40)).minimumScaleFactor(0.6).fixedSize(horizontal: false, vertical: true).eraEmboss(era).reveal(0.1)
                 EraPhoto(photo: photo, side: 270)
                     .frame(maxWidth: .infinity, alignment: photo.sender == "You" ? .trailing : .leading)
                     .reveal(0.35)
@@ -117,7 +117,7 @@ private struct FirstPhotoCard: View {
                 .eraEmboss(era)
                 .reveal(0.6)
                 if let caption = photo.caption {
-                    Text("“\(caption)”").font(era.text(16)).lineLimit(2).opacity(0.8).eraEmboss(era).reveal(0.8)
+                    Text("“\(caption)”").font(era.text(16)).fixedSize(horizontal: false, vertical: true).opacity(0.8).eraEmboss(era).reveal(0.8)
                 }
             }
         }
@@ -153,7 +153,7 @@ private struct YearCard: View {
 
                 if let moment = chapter.moment {
                     ConversationSnippet(moment: moment, caption: "\(moment.sender) · \(moment.message.date.formatted(.dateTime.month(.wide).day()))",
-                                 contextCount: photo == nil ? 2 : 1, lineLimit: photo == nil ? 5 : 3, size: 17)
+                                 contextCount: photo == nil ? 2 : 1, size: 17)
                         .padding(.top, 8)
                         .reveal(0.6)
                 }
@@ -185,7 +185,7 @@ private struct YearStat: View {
 
     var body: some View {
         VStack(spacing: 4) {
-            Text(value).font(era.display(22)).lineLimit(1).minimumScaleFactor(0.5)
+            Text(value).font(era.display(22)).lineLimit(1).minimumScaleFactor(0.1)
             Text(era == .classic ? label : label.uppercased())
                 .font(era.text(11, bold: true)).tracking(era == .classic ? 0 : 0.8)
                 .foregroundStyle(era == .widget || era == .glass ? AnyShapeStyle(.secondary) : AnyShapeStyle(era.secondaryInk))
@@ -226,7 +226,7 @@ private struct TotalCard: View {
 
     var body: some View {
         CardScaffold(palette: palette, eyebrow: "Messages sent") {
-            CountUp(value: stats.total).font(.display(84)).minimumScaleFactor(0.4).lineLimit(1).reveal(0.1)
+            CountUp(value: stats.total).font(.display(84)).lineLimit(1).minimumScaleFactor(0.1).reveal(0.1)
             Text("messages, back and forth").font(.label(24, .bold)).reveal(0.3)
             VStack(alignment: .leading, spacing: 8) {
                 Text("About \(Int(stats.perDay.rounded()).formatted()) a day, every day.")
@@ -286,7 +286,7 @@ private struct BarRow: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
             HStack {
-                Text(label).font(.label(17, .heavy)).lineLimit(1)
+                Text(label).font(.label(17, .heavy)).fixedSize(horizontal: false, vertical: true)
                 Spacer()
                 Text(count.formatted()).font(.label(17, .bold)).monospacedDigit()
             }
@@ -353,8 +353,8 @@ private struct SpeedTile: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
-            Text(label).font(.label(15, .heavy)).lineLimit(1).opacity(0.8)
-            Text(value.map(Format.duration) ?? "—").font(.display(36)).minimumScaleFactor(0.5).lineLimit(1)
+            Text(label).font(.label(15, .heavy)).fixedSize(horizontal: false, vertical: true).opacity(0.8)
+            Text(value.map(Format.duration) ?? "—").font(.display(36)).lineLimit(1).minimumScaleFactor(0.1)
         }
         .padding(18)
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -439,7 +439,7 @@ private struct WordsCard: View {
                 ForEach(Array(stats.topWords.prefix(6).enumerated()), id: \.element.id) { i, word in
                     HStack(alignment: .firstTextBaseline) {
                         Text("\(i + 1)").font(.label(18, .heavy)).opacity(0.5).frame(width: 26, alignment: .leading)
-                        Text(word.label).font(.display(i == 0 ? 54 : max(28, 44 - CGFloat(i) * 4))).lineLimit(1).minimumScaleFactor(0.5)
+                        Text(word.label).font(.display(i == 0 ? 54 : max(28, 44 - CGFloat(i) * 4))).lineLimit(1).minimumScaleFactor(0.1)
                         Spacer()
                         Text(word.count.formatted()).font(.label(16, .bold)).opacity(0.7).monospacedDigit()
                     }
@@ -473,11 +473,11 @@ private struct WordColumn: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            Text(title).font(.label(15, .heavy)).opacity(0.75).lineLimit(1)
+            Text(title).font(.label(15, .heavy)).opacity(0.75).fixedSize(horizontal: false, vertical: true)
             if words.isEmpty {
                 Text("—").font(.display(28))
             } else {
-                ForEach(words, id: \.self) { Text("“\($0)”").font(.display(26)).lineLimit(1).minimumScaleFactor(0.5) }
+                ForEach(words, id: \.self) { Text("“\($0)”").font(.display(26)).lineLimit(1).minimumScaleFactor(0.1) }
             }
         }
         .padding(18)
@@ -537,7 +537,7 @@ private struct ReactionsCard: View {
                         Text("Tapbacks").font(.label(14, .heavy)).opacity(0.7)
                         Spacer()
                         Text("You").frame(width: 70, alignment: .trailing)
-                        Text(stats.isGroup ? "Others" : stats.otherName).lineLimit(1).frame(width: 80, alignment: .trailing)
+                        Text(stats.isGroup ? "Others" : stats.otherName).minimumScaleFactor(0.6).multilineTextAlignment(.trailing).frame(width: 80, alignment: .trailing)
                     }
                     .font(.label(14, .heavy))
                     ForEach(Array(reactions), id: \.self) { r in
@@ -598,6 +598,7 @@ private struct SummaryCard: View {
     var body: some View {
         ZStack {
             GradientBackground(palette: palette)
+            StoryScroll {
             VStack(spacing: 24) {
                 Spacer(minLength: 70)
                 SummaryPoster(stats: stats, palette: palette, animatedBackground: false)
@@ -625,6 +626,7 @@ private struct SummaryCard: View {
                 }
                 Spacer(minLength: 30)
             }
+            }
         }
         .onAppear { if !staticRender { render() } }
         .task {
@@ -635,7 +637,7 @@ private struct SummaryCard: View {
     }
 
     @MainActor private func render() {
-        let renderer = ImageRenderer(content: SummaryPoster(stats: stats, palette: palette, animatedBackground: false).frame(width: 360, height: 640))
+        let renderer = ImageRenderer(content: SummaryPoster(stats: stats, palette: palette, animatedBackground: false).frame(width: 360).fixedSize(horizontal: false, vertical: true))
         renderer.scale = 3
         #if os(iOS)
         poster = renderer.uiImage
@@ -652,12 +654,13 @@ struct SummaryPoster: View {
     var animatedBackground = true
 
     var body: some View {
-        ZStack {
-            LinearGradient(colors: palette.colors, startPoint: .topLeading, endPoint: .bottomTrailing)
+        ZStack(alignment: .top) {
+            // At least 9:16, taller if the text needs it: never squeeze or cut the text.
+            Color.clear.aspectRatio(9 / 16, contentMode: .fit)
             VStack(alignment: .leading, spacing: 18) {
                 Text("TEXT WRAPPED").font(.label(13, .heavy)).tracking(2.5).opacity(0.8)
                 Text(stats.isGroup ? stats.title : "You & \(stats.otherName)")
-                    .font(.display(36)).lineLimit(2).minimumScaleFactor(0.5)
+                    .font(.display(36)).minimumScaleFactor(0.5).fixedSize(horizontal: false, vertical: true)
                 LazyVGrid(columns: [GridItem(.flexible(), alignment: .topLeading), GridItem(.flexible(), alignment: .topLeading)], spacing: 18) {
                     Stat(label: "Messages", value: stats.total.formatted())
                     Stat(label: "Since", value: stats.firstMessage.map { $0.date.formatted(.dateTime.month(.abbreviated).year()) } ?? "—")
@@ -670,7 +673,7 @@ struct SummaryPoster: View {
                 if let loved = stats.mostLoved.max(by: { $0.score < $1.score }) {
                     VStack(alignment: .leading, spacing: 6) {
                         Text("MOST LOVED TEXT").font(.label(11, .heavy)).tracking(1).opacity(0.7)
-                        Text("“\(loved.message.text)”").font(.label(16, .bold)).lineLimit(4)
+                        Text("“\(loved.message.text)”").font(.label(16, .bold)).fixedSize(horizontal: false, vertical: true)
                     }
                     Spacer(minLength: 0)
                 }
@@ -678,8 +681,9 @@ struct SummaryPoster: View {
             }
             .padding(26)
             .foregroundStyle(palette.ink)
+            .fixedSize(horizontal: false, vertical: true)
         }
-        .aspectRatio(9 / 16, contentMode: .fit)
+        .background(LinearGradient(colors: palette.colors, startPoint: .topLeading, endPoint: .bottomTrailing))
     }
 
     private var splitLine: String {
@@ -695,7 +699,7 @@ private struct Stat: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
             Text(label.uppercased()).font(.label(11, .heavy)).tracking(1).opacity(0.7)
-            Text(value).font(.display(24)).lineLimit(1).minimumScaleFactor(0.5)
+            Text(value).font(.display(24)).lineLimit(1).minimumScaleFactor(0.1)
         }
     }
 }

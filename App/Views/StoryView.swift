@@ -179,10 +179,11 @@ enum StoryRenderer {
     static let size = CGSize(width: 360, height: 640)
 
     static func image(of page: StoryPage, stats: WrappedStats) -> PlatformImage? {
+        // Width is fixed; height grows past 9:16 when a card has more to say, so no text is cut.
         let content = StoryCard(page: page, stats: stats)
             .environment(\.staticRender, true)
-            .frame(width: size.width, height: size.height)
-            .clipped()
+            .frame(width: size.width)
+            .fixedSize(horizontal: false, vertical: true)
         let renderer = ImageRenderer(content: content)
         renderer.scale = 3
         #if os(iOS)
@@ -205,6 +206,7 @@ enum StoryRenderer {
 /// Layout shared by every page: era background, eyebrow, content centered vertically.
 struct CardScaffold<Content: View>: View {
     @Environment(\.era) private var era
+    @Environment(\.staticRender) private var staticRender
     let palette: Palette
     let eyebrow: String
     var barTitle: String?
@@ -214,6 +216,11 @@ struct CardScaffold<Content: View>: View {
         let ink = (era == .widget || era == .glass) ? palette.ink : era.ink
         ZStack {
             EraBackground(era: era, palette: palette, title: barTitle)
+            StoryScroll { column(ink: ink) }
+        }
+    }
+
+    private func column(ink: Color) -> some View {
             VStack(alignment: .leading, spacing: 22) {
                 Spacer(minLength: era == .classic && barTitle != nil ? 140 : 90)
                 Text(era == .classic ? eyebrow : eyebrow.uppercased())
@@ -227,8 +234,37 @@ struct CardScaffold<Content: View>: View {
                 Spacer(minLength: 0)
             }
             .padding(.horizontal, 28)
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+            .frame(maxWidth: .infinity, alignment: .leading)
             .foregroundStyle(ink)
+    }
+}
+
+/// Fills the card and centers short content; scrolls when content is taller than the screen,
+/// so nothing is ever cut off. When rendering a share image, the card grows to fit instead.
+struct StoryScroll<Content: View>: View {
+    @Environment(\.staticRender) private var staticRender
+    @ViewBuilder var content: Content
+
+    var body: some View {
+        if staticRender {
+            content.frame(minHeight: StoryRenderer.size.height)
+        } else {
+            GeometryReader { geo in
+                ScrollView(.vertical) {
+                    content.frame(minHeight: geo.size.height)
+                }
+                .scrollIndicators(.hidden)
+                .scrollBounceBehavior(.basedOnSize)
+                // Text scrolling up fades out before it reaches the progress bar and header.
+                .mask {
+                    VStack(spacing: 0) {
+                        Color.clear.frame(height: 66)
+                        LinearGradient(colors: [.clear, .black], startPoint: .top, endPoint: .bottom).frame(height: 40)
+                        Color.black
+                    }
+                    .ignoresSafeArea(edges: .bottom)
+                }
+            }
         }
     }
 }

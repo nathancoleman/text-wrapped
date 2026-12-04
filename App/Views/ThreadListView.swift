@@ -118,7 +118,7 @@ struct ThreadRow: View {
             }
 
             VStack(alignment: .leading, spacing: 3) {
-                Text(conversation.title).font(.label(17, .bold)).lineLimit(1)
+                Text(conversation.title).font(.label(17, .bold)).fixedSize(horizontal: false, vertical: true)
                 Text(subtitle).font(.label(13, .medium)).foregroundStyle(.secondary)
             }
             Spacer()
@@ -153,7 +153,7 @@ struct WrapRow: View {
             }
             .frame(width: 48, height: 48)
             VStack(alignment: .leading, spacing: 3) {
-                Text(url.deletingPathExtension().lastPathComponent).font(.label(17, .bold)).lineLimit(1)
+                Text(url.deletingPathExtension().lastPathComponent).font(.label(17, .bold)).fixedSize(horizontal: false, vertical: true)
                 Text(subtitle).font(.label(13, .medium)).foregroundStyle(.secondary)
             }
             Spacer()

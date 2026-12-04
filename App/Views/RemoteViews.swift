@@ -11,7 +11,7 @@ struct RemoteMacSection: View {
         VStack(alignment: .leading, spacing: 14) {
             HStack {
                 Image(systemName: "laptopcomputer.and.iphone").font(.system(size: 20, weight: .bold))
-                Text(remote.isPaired ? (remote.macName ?? "Your Mac") : "Use your Mac").font(.label(22, .heavy)).lineLimit(1)
+                Text(remote.isPaired ? (remote.macName ?? "Your Mac") : "Use your Mac").font(.label(22, .heavy)).fixedSize(horizontal: false, vertical: true)
                 Spacer()
                 if remote.isPaired { StatusDot(state: remote.state) }
             }

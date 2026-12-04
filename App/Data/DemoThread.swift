@@ -125,6 +125,8 @@ enum DemoThread {
              "ok I'm outside your parents' house with a pie I made myself and I am TERRIFIED. if your dad asks I bought it", .laugh, "HAHAHA he's going to know 😂 get in here"),
             (DateComponents(year: 2016, month: 6, day: 2, hour: 9, minute: 15), true,
              "I got the job!!!! the one I didn't think I had a shot at. you were the first person I wanted to tell", .love, "I KNEW IT. so proud of you ❤️"),
+            (DateComponents(year: 2017, month: 3, day: 11, hour: 23, minute: 30), false,
+             "I can't sleep so I'm just going to say all of it. This year was the hardest one I've had, and every single bad day you texted me something stupid at exactly the right moment. The dog photos. The voice memo of you trying to sing in the car. The time you drove two hours with soup because I said I had a cold. I don't think I ever told you how much that held me together. So: thank you. I mean it more than I know how to say. Okay going to sleep now, don't make this weird tomorrow", .love, "I'm not crying you're crying ❤️ always"),
             (DateComponents(year: 2019, month: 10, day: 5, hour: 20, minute: 40), false,
              "remember when we got lost driving to that cabin and ended up eating gas station nachos on the hood of the car? still one of my favorite nights", .love, "best nachos of my life 🥹"),
             (DateComponents(year: 2023, month: 7, day: 8, hour: 16, minute: 0), true,

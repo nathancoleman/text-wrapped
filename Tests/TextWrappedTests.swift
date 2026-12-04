@@ -331,3 +331,15 @@ final class ThreadSortTests: XCTestCase {
         XCTAssertEqual(ThreadSort.name.sorted(threads).map(\.title), ["al", "Bea", "Cy"])
     }
 }
+
+@MainActor
+final class StoryRendererTests: XCTestCase {
+    func testLongCardsGrowInsteadOfCutting() throws {
+        var s = WrappedStats.compute(messages: DemoThread.messages(), title: "Alex", otherName: "Alex", isGroup: false, nameFor: { _ in "Alex" })
+        s.resolvePhotos(root: DemoThread.preparePhotos())
+        let short = try XCTUnwrap(StoryRenderer.image(of: .total, stats: s))
+        let long = try XCTUnwrap(StoryRenderer.image(of: .lovedMessages, stats: s))
+        XCTAssertEqual(short.size.height, 640, accuracy: 1, "short cards stay story-sized")
+        XCTAssertGreaterThan(long.size.height, 640, "a card with long messages renders taller rather than truncating")
+    }
+}
