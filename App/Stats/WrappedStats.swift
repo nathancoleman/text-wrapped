@@ -65,6 +65,8 @@ struct WrappedStats: Identifiable, Sendable, Codable {
     var firstPhotoIsEarliestSaved: Bool?
     /// Phone numbers / emails of the people in the thread, for "Open in Messages".
     var addresses: [String]?
+    /// Sender handle → first name, so faded context messages can say who sent them.
+    var senderNames: [String: String]?
     /// You first, then the people in the thread. Optional so older wrap files still open.
     var avatars: [Avatar]?
     /// Messages right after the first text, shown faded for context.
@@ -220,6 +222,8 @@ extension WrappedStats {
             stats[keyPath: keyPath].replyTimes = []
         }
         stats.findMoments(sorted: sorted, content: content, nameFor: nameFor)
+        stats.senderNames = Dictionary(Set(content.map(\.sender)).filter { !$0.isEmpty }.map { ($0, nameFor($0)) },
+                                       uniquingKeysWith: { a, _ in a })
         stats.findHabits(sorted: sorted, content: content, calendar: calendar)
         return stats
     }

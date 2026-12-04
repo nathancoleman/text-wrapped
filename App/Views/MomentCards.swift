@@ -80,12 +80,13 @@ struct MessageBubble: View {
 
 /// A nearby message shown faded so the highlighted one makes sense.
 struct ContextBubble: View {
+    @Environment(\.senders) private var senders
     let message: ChatMessage
 
     var body: some View {
         let shown = ChatMessage(guid: message.guid, date: message.date, isFromMe: message.isFromMe, sender: message.sender,
                                 text: message.text.isEmpty ? "📷 Photo" : message.text, reaction: nil, hasAttachment: message.hasAttachment)
-        MessageBubble(message: shown, size: 15)
+        MessageBubble(message: shown, caption: "\(senders.name(for: message)) · \(message.date.formatted(date: .omitted, time: .shortened))", size: 15)
             .opacity(0.42)
             .scaleEffect(0.96, anchor: message.isFromMe ? .trailing : .leading)
     }

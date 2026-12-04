@@ -7,6 +7,7 @@ struct StoryCard: View {
 
     var body: some View {
         card.environment(\.era, page.era(in: stats))
+            .environment(\.senders, SenderDirectory(names: stats.senderNames ?? [:], fallback: stats.isGroup ? "Them" : stats.otherName))
     }
 
     @ViewBuilder private var card: some View {

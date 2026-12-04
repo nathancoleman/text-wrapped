@@ -259,6 +259,8 @@ final class MomentsTests: XCTestCase {
         XCTAssertEqual(s.funniest.first?.after?.map(\.text), ["HAHAHA", "I'm crying 😂"])
         XCTAssertEqual(s.firstPhoto?.path, "ab/cd/IMG_1.HEIC")
         XCTAssertEqual(s.firstMessageAfter?.map(\.text), ["hi!"])
+        XCTAssertEqual(s.senderNames?["5551234567"], "Alex")
+        XCTAssertEqual(SenderDirectory(names: s.senderNames ?? [:], fallback: "x").name(for: s.firstMessageAfter![0]), "You")
         XCTAssertEqual(s.milestones.first?.title, "First text")
         XCTAssertTrue(Set(["First photo", "First “love you”", "Your biggest day"]).isSubset(of: Set(s.milestones.map(\.title))))
         XCTAssertEqual(s.milestones.map(\.date), s.milestones.map(\.date).sorted())

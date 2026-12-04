@@ -81,10 +81,23 @@ enum Era: String, Sendable, Codable {
 private struct EraKey: EnvironmentKey { static let defaultValue = Era.widget }
 private struct StaticRenderKey: EnvironmentKey { static let defaultValue = false }
 
+/// Who sent what, for captions on context messages.
+struct SenderDirectory {
+    var names: [String: String] = [:]
+    var fallback = "Them"
+    func name(for m: ChatMessage) -> String { m.isFromMe ? "You" : names[m.sender] ?? fallback }
+}
+private struct SenderDirectoryKey: EnvironmentKey { static let defaultValue = SenderDirectory() }
+
 extension EnvironmentValues {
     var era: Era {
         get { self[EraKey.self] }
         set { self[EraKey.self] = newValue }
+    }
+
+    var senders: SenderDirectory {
+        get { self[SenderDirectoryKey.self] }
+        set { self[SenderDirectoryKey.self] = newValue }
     }
 
     /// True when a card is being rendered to an image: animations start in their final state.
