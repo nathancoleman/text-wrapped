@@ -1,3 +1,8 @@
+"""Draws the Text Wrapped icon: a Liquid Glass message bubble holding a rewind clock.
+
+Usage: python3 scripts/make_icon.py  (writes icon.png and icon-mac.png; copy them into
+App/Assets.xcassets/AppIcon.appiconset/)
+"""
 import sys, math
 from PIL import Image, ImageDraw, ImageFilter, ImageChops, ImageEnhance
 
@@ -75,113 +80,6 @@ def background():
     bg = Image.alpha_composite(bg, radial((420, 1500), 620, (70, 140, 255), 120))
     return bg
 
-def morph():
-    img = background()
-    clean = img.copy()
-    box = (250, 500, 1800, 1460)
-    r = 400
-    m = bubble(box, r)
-    img = drop_shadow(img, m, 40, 50, 0.55)
-    x0, y0, x1, y1 = box
-    w = x1 - x0
-    slant = 160
-    a = x0 + w * 0.36; b = x0 + w * 0.67
-    band1 = ImageChops.multiply(m, poly_mask([(0, 0), (a + slant, 0), (a - slant, S), (0, S)]))
-    band2 = ImageChops.multiply(m, poly_mask([(a + slant, 0), (b + slant, 0), (b - slant, S), (a - slant, S)]))
-    band3 = ImageChops.multiply(m, poly_mask([(b + slant, 0), (S, 0), (S, S), (b - slant, S)]))
-
-    # iPhone OS: glossy green gel.
-    img = paste(img, vgrad((186, 246, 120), (60, 170, 36), y0, y1), band1)
-    hl = Image.new("L", (S, S), 0)
-    ImageDraw.Draw(hl).rounded_rectangle((x0 + 40, y0 + 28, x1 - 40, y0 + (y1 - y0) * 0.5), radius=r - 40, fill=255)
-    fade = Image.new("L", (1, S))
-    for y in range(S):
-        t = (y - y0) / ((y1 - y0) * 0.5)
-        fade.putpixel((0, y), int(max(0, min(1, 1 - t)) * 175 + (25 if 0 <= t <= 1 else 0)))
-    fade = fade.resize((S, S))
-    gl = Image.new("RGBA", (S, S), (255, 255, 255, 0))
-    gl.putalpha(ImageChops.multiply(ImageChops.multiply(hl, fade), band1))
-    img = Image.alpha_composite(img, gl)
-
-    # iOS 7: flat blue.
-    img = paste(img, Image.new("RGBA", (S, S), (30, 140, 247, 255)), band2)
-
-    # iOS 26: Liquid Glass — blurred, brightened backdrop with a specular rim.
-    # Glass refracts the bright backdrop (not the bubble's own shadow): shifted, blurred, lifted.
-    glass = ImageChops.offset(clean, -60, -40).filter(ImageFilter.GaussianBlur(38))
-    glass = ImageEnhance.Color(glass.convert("RGB")).enhance(1.35)
-    glass = ImageEnhance.Brightness(glass).enhance(1.3).convert("RGBA")
-    glass = Image.alpha_composite(glass, Image.new("RGBA", (S, S), (255, 255, 255, 64)))
-    img = paste(img, glass, band3)
-    # A soft specular streak across the top of the glass.
-    streak = Image.new("L", (S, S), 0)
-    ImageDraw.Draw(streak).rounded_rectangle((b, y0 + 60, x1 - 90, y0 + 150), radius=45, fill=110)
-    streak = ImageChops.multiply(streak.filter(ImageFilter.GaussianBlur(18)), band3)
-    st = Image.new("RGBA", (S, S), (255, 255, 255, 0)); st.putalpha(streak)
-    img = Image.alpha_composite(img, st)
-    inner = m.filter(ImageFilter.MinFilter(25))
-    rim = ImageChops.multiply(ImageChops.subtract(m, inner), band3)
-    rimg = Image.new("L", (1, S))
-    for y in range(S):
-        t = (y - y0) / (y1 - y0)
-        rimg.putpixel((0, y), int(255 * max(0.35, 1 - t * 0.75)))
-    rl = Image.new("RGBA", (S, S), (255, 255, 255, 0))
-    rl.putalpha(ImageChops.multiply(rim, rimg.resize((S, S))))
-    img = Image.alpha_composite(img, rl)
-
-    # Seams between eras: a fine light line.
-    seam = Image.new("L", (S, S), 0)
-    sd = ImageDraw.Draw(seam)
-    for x in (a, b):
-        sd.line([(x + slant, 0), (x - slant, S)], fill=150, width=6)
-    sl = Image.new("RGBA", (S, S), (255, 255, 255, 0))
-    sl.putalpha(ImageChops.multiply(seam, m.filter(ImageFilter.MinFilter(9))))
-    img = Image.alpha_composite(img, sl)
-
-    # Typing dots, one per era.
-    cy = (y0 + y1) / 2
-    rad = 92
-    xs = [x0 + w * 0.22, x0 + w * 0.515, x0 + w * 0.80]
-    img = dot(img, (xs[0], cy), rad, (255, 255, 255, 255), shadow=(6, (20, 90, 10, 200)))
-    img = dot(img, (xs[1], cy), rad, (255, 255, 255, 255))
-    img = dot(img, (xs[2], cy), rad, (255, 255, 255, 255), shadow=(10, (120, 40, 20, 120)))
-    return img
-
-def strata():
-    img = background()
-    box = (300, 520, 1760, 1440)
-    r = 440
-    m = bubble(box, r)
-    img = drop_shadow(img, m, 40, 50, 0.55)
-    x0, y0, x1, y1 = box
-    h = y1 - y0
-    tilt = 70
-    cuts = [y0 + h * f for f in (0.22, 0.42, 0.62, 0.80)]
-    def band(top, bottom):
-        return ImageChops.multiply(m, poly_mask([(0, top + tilt), (S, top - tilt), (S, bottom - tilt), (0, bottom + tilt)]))
-    edges = [-S] + cuts + [S * 2]
-    layers = []
-    # top to bottom: today → oldest
-    glass = img.filter(ImageFilter.GaussianBlur(46))
-    glass = Image.alpha_composite(glass, Image.new("RGBA", (S, S), (255, 255, 255, 110)))
-    vivid = Image.new("RGBA", (S, S))
-    vd = ImageDraw.Draw(vivid)
-    for x in range(S):
-        vd.line([(x, 0), (x, S)], fill=lerp((255, 64, 129), (255, 160, 60), x / S) + (255,))
-    dark = Image.new("RGBA", (S, S), (12, 12, 14, 255))
-    flat = Image.new("RGBA", (S, S), (246, 246, 250, 255))
-    pin = Image.new("RGBA", (S, S), (150, 164, 184, 255))
-    pd = ImageDraw.Draw(pin)
-    for x in range(0, S, 24):
-        pd.rectangle((x, 0, x + 9, S), fill=(166, 179, 198, 255))
-    fills = [glass, vivid, dark, flat, pin]
-    for i, f in enumerate(fills):
-        img = paste(img, f, band(edges[i], edges[i + 1]))
-    rim = ImageChops.subtract(m, m.filter(ImageFilter.MinFilter(17)))
-    rl = Image.new("RGBA", (S, S), (255, 255, 255, 0)); rl.putalpha(rim.point(lambda v: int(v * 0.55)))
-    img = Image.alpha_composite(img, rl)
-    return img
-
 def finish(img, name):
     out = img.resize((1024, 1024), Image.LANCZOS)
     out.convert("RGB").save(f"{name}.png")
@@ -194,6 +92,56 @@ def finish(img, name):
     canvas.paste(icon, (100, 100), mask)
     canvas.save(f"{name}-mac.png")
 
-which = sys.argv[1:] or ["morph", "strata"]
-if "morph" in which: finish(morph(), "morph")
-if "strata" in which: finish(strata(), "strata")
+
+def diag(c0, c1):
+    small = Image.new("RGB", (64, 64))
+    for y in range(64):
+        for x in range(64):
+            small.putpixel((x, y), lerp(c0, c1, (x + y) / 126))
+    return small.resize((S, S), Image.BICUBIC).convert("RGBA")
+
+def rewind_glyph(col, cx=1035, cy=1000, R=320, w=118):
+    """A counterclockwise 'history' arrow around clock hands."""
+    g = Image.new("RGBA", (S, S), (0, 0, 0, 0))
+    d = ImageDraw.Draw(g)
+    d.arc((cx - R, cy - R, cx + R, cy + R), start=-200, end=112, fill=col, width=w)
+    a = math.radians(-200)
+    ex, ey = cx + R * math.cos(a) + w * 0.05, cy + R * math.sin(a)
+    d.polygon([(ex - 130, ey - 12), (ex + 130, ey - 12), (ex - 5, ey + 150)], fill=col)
+    d.rounded_rectangle((cx - 30, cy - 195, cx + 30, cy + 15), radius=30, fill=col)
+    d.line([(cx, cy), (cx + 125, cy + 105)], fill=col, width=60)
+    d.ellipse((cx + 95, cy + 75, cx + 155, cy + 135), fill=col)
+    d.ellipse((cx - 44, cy - 44, cx + 44, cy + 44), fill=col)
+    return g
+
+def make(glyph_color, glyph_shadow):
+    img = diag((255, 120, 70), (230, 40, 140))
+    img = Image.alpha_composite(img, radial((500, 1500), 700, (90, 70, 255), 220))
+    img = Image.alpha_composite(img, radial((1500, 500), 600, (255, 210, 90), 200))
+    clean = img.copy()
+    box = (330, 470, 1720, 1520); r = 500
+    m = bubble(box, r)
+    img = drop_shadow(img, m, 40, 60, 0.30)
+    g = ImageChops.offset(clean, -90, -70).filter(ImageFilter.GaussianBlur(50))
+    g = ImageEnhance.Brightness(ImageEnhance.Color(g.convert("RGB")).enhance(1.3)).enhance(1.12).convert("RGBA")
+    g = Image.alpha_composite(g, Image.new("RGBA", (S, S), (255, 255, 255, 64)))
+    img = paste(img, g, m)
+    rim = ImageChops.subtract(m, m.filter(ImageFilter.MinFilter(27)))
+    rg = Image.new("L", (1, S))
+    for y in range(S): rg.putpixel((0, y), int(255 * max(0.3, 1 - (y - box[1]) / (box[3] - box[1]) * 0.8)))
+    rl = Image.new("RGBA", (S, S), (255, 255, 255, 0)); rl.putalpha(ImageChops.multiply(rim, rg.resize((S, S))))
+    img = Image.alpha_composite(img, rl)
+    streak = Image.new("L", (S, S), 0)
+    ImageDraw.Draw(streak).rounded_rectangle((560, 560, 1500, 650), radius=45, fill=110)
+    st = Image.new("RGBA", (S, S), (255, 255, 255, 0)); st.putalpha(ImageChops.multiply(streak.filter(ImageFilter.GaussianBlur(20)), m))
+    img = Image.alpha_composite(img, st)
+    glyph = rewind_glyph(glyph_color)
+    if glyph_shadow:
+        sh = Image.new("RGBA", (S, S), glyph_shadow[:3] + (0,))
+        sh.putalpha(glyph.getchannel("A").point(lambda v: int(v * glyph_shadow[3] / 255)))
+        img = Image.alpha_composite(img, ImageChops.offset(sh, 0, 16).filter(ImageFilter.GaussianBlur(18)))
+    return Image.alpha_composite(img, glyph)
+
+if __name__ == "__main__":
+    # Writes icon.png (iOS) and icon-mac.png (macOS) into the current folder.
+    finish(make((255, 255, 255, 255), (150, 30, 90, 150)), "icon")

@@ -85,7 +85,7 @@ xcodebuild test -project TextWrapped.xcodeproj -scheme TextWrapped -destination 
 
 ## Icon
 
-One speech bubble that changes material as it moves through time: glossy iPhone OS gel, flat iOS 7 blue, then Liquid Glass, with the typing dots running across all three. `scripts/make_icon.py` draws it (`python3 scripts/make_icon.py morph` writes `morph.png` and `morph-mac.png`).
+A Liquid Glass message bubble holding a rewind clock: your messages, looked back on. `scripts/make_icon.py` draws it.
 
 ## How it works
 
