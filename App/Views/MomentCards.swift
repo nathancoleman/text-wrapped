@@ -1,7 +1,9 @@
 import SwiftUI
 
-/// A message drawn the way Messages draws it: blue on the right for you, gray on the left for them.
+/// A message drawn the way Messages drew it in the current era: glossy in iPhone OS, flat in iOS 7,
+/// and today's bubbles after that. Blue on the right for you, gray on the left for them.
 struct MessageBubble: View {
+    @Environment(\.era) private var era
     let message: ChatMessage
     var caption: String?
     var reactions: String = ""
@@ -11,49 +13,92 @@ struct MessageBubble: View {
     var body: some View {
         VStack(alignment: message.isFromMe ? .trailing : .leading, spacing: 5) {
             Text(message.text)
-                .font(.system(size: size))
+                .font(font)
                 .lineLimit(lineLimit)
                 .multilineTextAlignment(.leading)
                 .padding(.horizontal, 15)
                 .padding(.vertical, 10)
-                .foregroundStyle(message.isFromMe ? .white : .black)
-                .background(message.isFromMe ? Color(hex: 0x0A84FF) : Color(hex: 0xE9E9EB), in: .rect(cornerRadius: 19))
+                .foregroundStyle(textColor)
+                .shadow(color: era == .classic && message.isFromMe ? .black.opacity(0.35) : .clear, radius: 0, y: -1)
+                .background { bubble }
                 .overlay(alignment: message.isFromMe ? .topLeading : .topTrailing) {
                     if !reactions.isEmpty {
                         Text(reactions)
                             .font(.system(size: 14))
                             .padding(.horizontal, 7)
                             .padding(.vertical, 4)
-                            .background(.white, in: .capsule)
+                            .background(era == .boldDark ? Color(hex: 0x3A3A3C) : .white, in: .capsule)
                             .shadow(color: .black.opacity(0.15), radius: 3, y: 1)
                             .offset(x: message.isFromMe ? -10 : 10, y: -14)
                     }
                 }
             if let caption {
-                Text(caption).font(.label(12, .semibold)).opacity(0.7)
+                Text(caption).font(era.text(12, bold: true)).foregroundStyle(era.secondaryInk).eraEmboss(era)
             }
         }
         .frame(maxWidth: .infinity, alignment: message.isFromMe ? .trailing : .leading)
         .padding(message.isFromMe ? .leading : .trailing, 34)
     }
+
+    private var font: Font {
+        switch era {
+        case .classic: .custom("HelveticaNeue", size: size - 1)
+        case .flat: .custom("HelveticaNeue", size: size)
+        default: .system(size: size)
+        }
+    }
+
+    private var textColor: Color {
+        if message.isFromMe { return .white }
+        return era == .boldDark ? .white : .black
+    }
+
+    @ViewBuilder private var bubble: some View {
+        let shape = RoundedRectangle(cornerRadius: era == .classic ? 16 : 19, style: .continuous)
+        switch era {
+        case .classic:
+            let colors = message.isFromMe
+                ? [Color(hex: 0x8CC4FF), Color(hex: 0x3D8FF0), Color(hex: 0x1F6FD8)]
+                : [Color(hex: 0xF4F4F6), Color(hex: 0xDDDDE2), Color(hex: 0xCFCFD6)]
+            shape.fill(LinearGradient(colors: colors, startPoint: .top, endPoint: .bottom))
+                .overlay {
+                    // The gloss: a bright band across the top half.
+                    shape.fill(LinearGradient(colors: [.white.opacity(0.7), .white.opacity(0.1)], startPoint: .top, endPoint: .center))
+                        .padding(2)
+                        .mask(VStack(spacing: 0) { Rectangle(); Color.clear })
+                }
+                .overlay(shape.stroke(message.isFromMe ? Color(hex: 0x1A5CB8) : Color(hex: 0xA9A9B0), lineWidth: 1))
+                .shadow(color: .black.opacity(0.25), radius: 1.5, y: 1)
+        case .flat:
+            shape.fill(message.isFromMe ? Color(hex: 0x1E8CF7) : Color(hex: 0xE5E5EA))
+        case .boldDark:
+            shape.fill(message.isFromMe ? Color(hex: 0x0A84FF) : Color(hex: 0x26252A))
+        default:
+            shape.fill(message.isFromMe ? Color(hex: 0x0A84FF) : Color(hex: 0xE9E9EB))
+        }
+    }
 }
 
 /// Loads a photo moment off the main thread, from embedded data or a local file.
+/// When rendering a card to an image it loads synchronously so the photo is in the picture.
 struct PhotoView: View {
+    @Environment(\.staticRender) private var staticRender
     let photo: PhotoMoment
     var maxPixel = 1400
     @State private var image: CGImage?
 
     var body: some View {
+        let shown = image ?? (staticRender ? PhotoLoader.thumbnail(photo, maxPixel: maxPixel) : nil)
         Rectangle()
             .fill(.white.opacity(0.12))
             .overlay {
-                if let image {
-                    Image(decorative: image, scale: 1).resizable().scaledToFill().transition(.opacity)
+                if let shown {
+                    Image(decorative: shown, scale: 1).resizable().scaledToFill().transition(.opacity)
                 }
             }
             .clipped()
             .task(id: photo.id) {
+                guard !staticRender else { return }
                 let photo = photo, maxPixel = maxPixel
                 let loaded = await Task.detached(priority: .userInitiated) { PhotoLoader.thumbnail(photo, maxPixel: maxPixel) }.value
                 withAnimation(.easeOut(duration: 0.4)) { image = loaded }
@@ -75,7 +120,7 @@ struct MilestonesCard: View {
                             Image(systemName: mark.symbol)
                                 .font(.system(size: 14, weight: .bold))
                                 .frame(width: 34, height: 34)
-                                .background(palette.ink.opacity(0.16), in: .circle)
+                                .eraPanel(radius: 17)
                             if i < min(stats.milestones.count, 7) - 1 {
                                 Rectangle().fill(palette.ink.opacity(0.25)).frame(width: 2).frame(maxHeight: .infinity)
                             }
@@ -145,47 +190,12 @@ struct FunniestCard: View {
     }
 }
 
-struct TopPhotoCard: View {
-    let stats: WrappedStats
-    let palette: Palette
-    @State private var drift = false
-
-    var body: some View {
-        if let photo = stats.photos.first {
-            ZStack(alignment: .bottomLeading) {
-                Color.black
-                PhotoView(photo: photo, maxPixel: 2000)
-                    .scaleEffect(drift ? 1.12 : 1.0)
-                    .ignoresSafeArea()
-                LinearGradient(colors: [.clear, .black.opacity(0.75)], startPoint: .center, endPoint: .bottom).ignoresSafeArea()
-                VStack(alignment: .leading, spacing: 10) {
-                    Text(photo.score > 0 ? "MOST LOVED PHOTO" : "FIRST PHOTO").font(.label(14, .heavy)).tracking(2.5).opacity(0.8)
-                    Text(Format.longDate(photo.date)).font(.display(40)).minimumScaleFactor(0.6)
-                    HStack(spacing: 10) {
-                        Text("from \(photo.sender)").font(.label(18, .bold))
-                        if !photo.reactionSymbols.isEmpty {
-                            Text(photo.reactionSymbols).font(.system(size: 16)).padding(.horizontal, 10).padding(.vertical, 5)
-                                .background(.white.opacity(0.25), in: .capsule)
-                        }
-                    }
-                    if let caption = photo.caption { Text("“\(caption)”").font(.label(16, .semibold)).lineLimit(2).opacity(0.85) }
-                }
-                .foregroundStyle(.white)
-                .padding(28)
-                .padding(.bottom, 30)
-                .reveal(0.3)
-            }
-            .onAppear { withAnimation(.easeInOut(duration: 9)) { drift = true } }
-        }
-    }
-}
-
 struct PhotosCard: View {
     let stats: WrappedStats
     let palette: Palette
 
     var body: some View {
-        let photos = Array(stats.photos.dropFirst().prefix(6))
+        let photos = Array(stats.photos.prefix(6))
         CardScaffold(palette: palette, eyebrow: "In pictures") {
             Text("Moments worth keeping.").font(.display(36)).minimumScaleFactor(0.6).reveal(0.1)
             LazyVGrid(columns: [GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10)], spacing: 10) {

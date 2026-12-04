@@ -6,20 +6,22 @@ struct StoryCard: View {
     let stats: WrappedStats
 
     var body: some View {
+        card.environment(\.era, page.era(in: stats))
+    }
+
+    @ViewBuilder private var card: some View {
         let p = page.palette
         switch page {
         case .intro: IntroCard(stats: stats, palette: p)
         case .firstMessage: FirstMessageCard(stats: stats, palette: p)
         case .milestones: MilestonesCard(stats: stats, palette: p)
         case .lovedMessages: LovedMessagesCard(stats: stats, palette: p)
-        case .topPhoto: TopPhotoCard(stats: stats, palette: p)
         case .funniest: FunniestCard(stats: stats, palette: p)
         case .photos: PhotosCard(stats: stats, palette: p)
         case .total: TotalCard(stats: stats, palette: p)
         case .split: SplitCard(stats: stats, palette: p)
         case .starter: StarterCard(stats: stats, palette: p)
         case .reply: ReplyCard(stats: stats, palette: p)
-        case .biggestDay: BiggestDayCard(stats: stats, palette: p)
         case .clock: ClockCard(stats: stats, palette: p)
         case .streak: StreakCard(stats: stats, palette: p)
         case .words: WordsCard(stats: stats, palette: p)
@@ -27,7 +29,7 @@ struct StoryCard: View {
         case .emoji: EmojiCard(stats: stats, palette: p)
         case .reactions: ReactionsCard(stats: stats, palette: p)
         case .love: LoveCard(stats: stats, palette: p)
-        case .years: YearsCard(stats: stats, palette: p)
+        case .year(let y): YearCard(stats: stats, palette: p, year: y)
         case .summary: SummaryCard(stats: stats, palette: p)
         }
     }
@@ -40,17 +42,22 @@ private extension WrappedStats {
 // MARK: - Cards
 
 private struct IntroCard: View {
+    @Environment(\.era) private var era
     let stats: WrappedStats
     let palette: Palette
 
     var body: some View {
-        CardScaffold(palette: palette, eyebrow: "Your thread, wrapped") {
+        CardScaffold(palette: palette, eyebrow: "Your thread, wrapped", barTitle: "Text Wrapped") {
             Text(stats.isGroup ? stats.title : "You &\n\(stats.otherName)")
-                .font(.display(stats.isGroup ? 52 : 68))
+                .font(era.display(stats.isGroup ? 52 : 68))
                 .lineLimit(3)
                 .minimumScaleFactor(0.5)
+                .eraEmboss(era)
                 .reveal(0.15)
-            Text(intro).font(.label(22, .semibold)).opacity(0.9).reveal(0.45)
+            Text(intro).font(era.text(22, bold: true)).opacity(0.9).eraEmboss(era).reveal(0.45)
+            Text("It started in \(String(stats.firstYear)), back in the \(Era.iOSName(year: stats.firstYear)) days.")
+                .font(era.text(17)).foregroundStyle(era == .widget || era == .glass ? palette.ink.opacity(0.75) : era.secondaryInk)
+                .eraEmboss(era).reveal(0.8)
         }
     }
 
@@ -64,17 +71,108 @@ private struct IntroCard: View {
 }
 
 private struct FirstMessageCard: View {
+    @Environment(\.era) private var era
     let stats: WrappedStats
     let palette: Palette
 
     var body: some View {
-        CardScaffold(palette: palette, eyebrow: "Where it started") {
+        CardScaffold(palette: palette, eyebrow: "Where it started", barTitle: stats.isGroup ? stats.title : stats.otherName) {
             if let first = stats.firstMessage {
-                Text(Format.longDate(first.date)).font(.display(44)).minimumScaleFactor(0.6).lineLimit(2).reveal(0.15)
+                Text(Format.longDate(first.date)).font(era.display(44)).minimumScaleFactor(0.6).lineLimit(2).eraEmboss(era).reveal(0.15)
                 MessageBubble(message: first, caption: stats.firstMessageSender + " · " + first.date.formatted(date: .omitted, time: .shortened), size: 19)
                     .reveal(0.5)
-                Text("The first text of \(stats.total.formatted()).").font(.label(20, .semibold)).reveal(0.9)
+                Text("The first text of \(stats.total.formatted()).").font(era.text(20, bold: true)).eraEmboss(era).reveal(0.9)
             }
+        }
+    }
+}
+
+/// One year of the thread, dressed as the iOS of that year.
+private struct YearCard: View {
+    @Environment(\.era) private var era
+    let stats: WrappedStats
+    let palette: Palette
+    let year: Int
+
+    var body: some View {
+        if let chapter = stats.chapters.first(where: { $0.year == year }) {
+            let photo = chapter.photoPath.flatMap { path in stats.photos.first { $0.path == path } }
+            CardScaffold(palette: palette, eyebrow: Era.iOSName(year: year), barTitle: String(year)) {
+                HStack(alignment: .firstTextBaseline) {
+                    Text(String(year)).font(era.display(era == .flat ? 84 : 72)).eraEmboss(era)
+                    Spacer()
+                    Text("\(chapter.messages.formatted()) texts").font(era.text(17, bold: true)).eraEmboss(era)
+                }
+                .reveal(0.1)
+
+                HStack(spacing: 0) {
+                    YearStat(label: "You sent", value: "\(Format.percent(chapter.mine, of: chapter.messages))%")
+                    YearStat(label: "Biggest day", value: chapter.busiestDay.map { $0.date.formatted(.dateTime.month(.abbreviated).day()) } ?? "—")
+                    YearStat(label: chapter.topEmoji != nil ? "Emoji" : "Word", value: chapter.topEmoji ?? chapter.topWord ?? "—")
+                }
+                .padding(.vertical, 14)
+                .eraPanel()
+                .reveal(0.3)
+
+                if let moment = chapter.moment {
+                    MessageBubble(message: moment.message,
+                                  caption: "\(moment.sender) · \(moment.message.date.formatted(.dateTime.month(.wide).day()))",
+                                  reactions: moment.reactionSymbols, lineLimit: photo == nil ? 6 : 3, size: 17)
+                        .padding(.top, 8)
+                        .reveal(0.6)
+                }
+
+                if let photo {
+                    EraPhoto(photo: photo)
+                        .frame(maxWidth: .infinity, alignment: moment(isFromMe: chapter.moment?.message.isFromMe) ? .leading : .trailing)
+                        .reveal(0.9)
+                }
+            }
+        }
+    }
+
+    private func moment(isFromMe: Bool?) -> Bool { isFromMe ?? false }
+}
+
+private struct YearStat: View {
+    @Environment(\.era) private var era
+
+    let label: String
+    let value: String
+
+    var body: some View {
+        VStack(spacing: 4) {
+            Text(value).font(era.display(22)).lineLimit(1).minimumScaleFactor(0.5)
+            Text(era == .classic ? label : label.uppercased())
+                .font(era.text(11, bold: true)).tracking(era == .classic ? 0 : 0.8)
+                .foregroundStyle(era == .widget || era == .glass ? AnyShapeStyle(.secondary) : AnyShapeStyle(era.secondaryInk))
+        }
+        .frame(maxWidth: .infinity)
+    }
+}
+
+/// A photo framed the way that year's iOS showed photos.
+private struct EraPhoto: View {
+    @Environment(\.era) private var era
+    let photo: PhotoMoment
+
+    var body: some View {
+        let side: CGFloat = 190
+        switch era {
+        case .classic:
+            PhotoView(photo: photo, maxPixel: 700)
+                .frame(width: side, height: side)
+                .padding(5)
+                .background(.white)
+                .overlay(Rectangle().stroke(Color(hex: 0x9AA3AE), lineWidth: 1))
+                .shadow(color: .black.opacity(0.35), radius: 3, y: 2)
+        case .flat:
+            PhotoView(photo: photo, maxPixel: 700).frame(width: side, height: side)
+        default:
+            PhotoView(photo: photo, maxPixel: 700)
+                .frame(width: side, height: side)
+                .clipShape(.rect(cornerRadius: era == .glass ? 28 : 20, style: .continuous))
+                .shadow(color: .black.opacity(0.2), radius: 10, y: 4)
         }
     }
 }
@@ -139,6 +237,7 @@ private struct BarRow: View {
     let count: Int
     let max: Int
     let ink: Color
+    @Environment(\.staticRender) private var staticRender
     @State private var grown = false
 
     var body: some View {
@@ -152,7 +251,7 @@ private struct BarRow: View {
                 Capsule().fill(ink.opacity(0.18))
                     .overlay(alignment: .leading) {
                         Capsule().fill(ink)
-                            .frame(width: grown ? Swift.max(10, geo.size.width * CGFloat(count) / CGFloat(Swift.max(max, 1))) : 10)
+                            .frame(width: grown || staticRender ? Swift.max(10, geo.size.width * CGFloat(count) / CGFloat(Swift.max(max, 1))) : 10)
                     }
             }
             .frame(height: 16)
@@ -216,33 +315,14 @@ private struct SpeedTile: View {
         }
         .padding(18)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(ink.opacity(0.14), in: .rect(cornerRadius: 22))
-    }
-}
-
-private struct BiggestDayCard: View {
-    let stats: WrappedStats
-    let palette: Palette
-
-    var body: some View {
-        CardScaffold(palette: palette, eyebrow: "Your biggest day") {
-            if let day = stats.busiestDay {
-                Text(Format.longDate(day.date)).font(.display(44)).minimumScaleFactor(0.6).lineLimit(2).reveal(0.1)
-                CountUp(value: day.count, delay: 0.5).font(.display(96)).reveal(0.35)
-                Text("messages in one day. Whatever happened, you had a lot to say.")
-                    .font(.label(19, .semibold)).opacity(0.85).reveal(1.1)
-            }
-            if let month = stats.busiestMonth {
-                Text("Busiest month: \(Format.monthYear(month.date)), with \(month.count.formatted()).")
-                    .font(.label(17, .bold)).opacity(0.75).reveal(1.4)
-            }
-        }
+        .eraPanel()
     }
 }
 
 private struct ClockCard: View {
     let stats: WrappedStats
     let palette: Palette
+    @Environment(\.staticRender) private var staticRender
     @State private var grown = false
 
     var body: some View {
@@ -252,7 +332,7 @@ private struct ClockCard: View {
             Text(peak >= 21 || peak < 4 ? "Night owls." : peak < 11 ? "Early birds." : "Peak hour: \(Format.hour(peak)).")
                 .font(.display(46)).reveal(0.1)
             Chart(Array(stats.hours.enumerated()), id: \.offset) { item in
-                BarMark(x: .value("Hour", item.offset), y: .value("Messages", grown ? item.element : 0))
+                BarMark(x: .value("Hour", item.offset), y: .value("Messages", grown || staticRender ? item.element : 0))
                     .foregroundStyle(item.offset == peak ? palette.ink : palette.ink.opacity(0.4))
                     .cornerRadius(3)
             }
@@ -299,7 +379,7 @@ private struct StreakCard: View {
                 }
                 .padding(18)
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .background(palette.ink.opacity(0.12), in: .rect(cornerRadius: 22))
+                .eraPanel()
                 .reveal(1.1)
             }
         }
@@ -359,13 +439,14 @@ private struct WordColumn: View {
         }
         .padding(18)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(ink.opacity(0.12), in: .rect(cornerRadius: 22))
+        .eraPanel()
     }
 }
 
 private struct EmojiCard: View {
     let stats: WrappedStats
     let palette: Palette
+    @Environment(\.staticRender) private var staticRender
     @State private var bounce = false
 
     var body: some View {
@@ -373,8 +454,8 @@ private struct EmojiCard: View {
             if let top = stats.topEmojis.first {
                 Text(top.label)
                     .font(.system(size: 130))
-                    .scaleEffect(bounce ? 1 : 0.3)
-                    .rotationEffect(.degrees(bounce ? 0 : -25))
+                    .scaleEffect(bounce || staticRender ? 1 : 0.3)
+                    .rotationEffect(.degrees(bounce || staticRender ? 0 : -25))
                     .frame(maxWidth: .infinity)
                 Text("used \(top.count.formatted()) times").font(.display(32)).frame(maxWidth: .infinity).reveal(0.5)
                 HStack(spacing: 10) {
@@ -427,7 +508,7 @@ private struct ReactionsCard: View {
                     }
                 }
                 .padding(18)
-                .background(palette.ink.opacity(0.12), in: .rect(cornerRadius: 22))
+                .eraPanel()
                 .reveal(0.9)
             }
         }
@@ -464,40 +545,12 @@ private struct LoveCard: View {
     }
 }
 
-private struct YearsCard: View {
-    let stats: WrappedStats
-    let palette: Palette
-    @State private var grown = false
-
-    var body: some View {
-        let best = stats.perYear.max { $0.count < $1.count }
-        CardScaffold(palette: palette, eyebrow: "Year by year") {
-            Text(best.map { "\($0.label) was your year." } ?? "").font(.display(44)).minimumScaleFactor(0.6).reveal(0.1)
-            Chart(stats.perYear) { year in
-                BarMark(x: .value("Year", year.label), y: .value("Messages", grown ? year.count : 0))
-                    .foregroundStyle(year.label == best?.label ? palette.ink : palette.ink.opacity(0.4))
-                    .cornerRadius(6)
-                    .annotation(position: .top) {
-                        Text(year.count.formatted(.number.notation(.compactName))).font(.label(13, .heavy)).foregroundStyle(palette.ink)
-                            .opacity(grown ? 1 : 0)
-                    }
-            }
-            .chartYAxis(.hidden)
-            .chartYScale(domain: 0...Double((best?.count ?? 1)) * 1.15)
-            .chartXAxis {
-                AxisMarks { AxisValueLabel().font(.label(13, .bold)).foregroundStyle(palette.ink.opacity(0.85)) }
-            }
-            .frame(height: 240)
-            .reveal(0.3)
-        }
-        .onAppear { withAnimation(.spring(response: 1.2, dampingFraction: 0.85).delay(0.5)) { grown = true } }
-    }
-}
-
 private struct SummaryCard: View {
     let stats: WrappedStats
     let palette: Palette
+    @Environment(\.staticRender) private var staticRender
     @State private var poster: PlatformImage?
+    @State private var allCards: [PlatformImage] = []
 
     var body: some View {
         ZStack {
@@ -509,18 +562,33 @@ private struct SummaryCard: View {
                     .shadow(color: .black.opacity(0.35), radius: 20, y: 10)
                     .padding(.horizontal, 36)
                     .reveal(0.1)
-                if let poster {
-                    ShareLink(item: Image(platformImage: poster), preview: SharePreview("Text Wrapped", image: Image(platformImage: poster))) {
-                        Label("Share", systemImage: "square.and.arrow.up").frame(maxWidth: .infinity)
+                if let poster, !staticRender {
+                    VStack(spacing: 10) {
+                        ShareLink(item: Image(platformImage: poster), preview: SharePreview("Text Wrapped", image: Image(platformImage: poster))) {
+                            Label("Share recap", systemImage: "square.and.arrow.up").frame(maxWidth: .infinity)
+                        }
+                        .buttonStyle(PillButtonStyle(filled: true))
+                        if allCards.isEmpty {
+                            ProgressView().tint(.white).frame(height: 54)
+                        } else {
+                            ShareLink(items: allCards.map { Image(platformImage: $0) }, preview: { _ in SharePreview("Text Wrapped") }) {
+                                Label("Share all \(allCards.count) cards", systemImage: "square.stack.fill").frame(maxWidth: .infinity)
+                            }
+                            .buttonStyle(PillButtonStyle(filled: false))
+                        }
                     }
-                    .buttonStyle(PillButtonStyle(filled: true))
                     .padding(.horizontal, 36)
                     .reveal(0.4)
                 }
                 Spacer(minLength: 30)
             }
         }
-        .onAppear(perform: render)
+        .onAppear { if !staticRender { render() } }
+        .task {
+            guard !staticRender else { return }
+            try? await Task.sleep(for: .milliseconds(600))
+            allCards = await StoryRenderer.allImages(stats: stats)
+        }
     }
 
     @MainActor private func render() {

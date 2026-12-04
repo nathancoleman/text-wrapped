@@ -16,6 +16,17 @@ struct ThreadListView: View {
 
     var body: some View {
         List {
+            if model.remote.state == .connected, search.isEmpty {
+                Section {
+                    NavigationLink {
+                        RemoteThreadsView(onOpenWrap: onOpenWrap)
+                    } label: {
+                        Label("Pick a thread on \(model.remote.macName ?? "your Mac")", systemImage: "laptopcomputer.and.iphone")
+                            .font(.label(16, .bold)).foregroundStyle(.white)
+                    }
+                    .listRowBackground(Color.white.opacity(0.06))
+                }
+            }
             if !model.savedWraps.isEmpty, search.isEmpty {
                 Section {
                     ForEach(model.savedWraps, id: \.self) { url in

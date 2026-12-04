@@ -33,6 +33,23 @@ struct PhotoMoment: Identifiable, Sendable, Codable {
     private enum CodingKeys: String, CodingKey { case path, date, sender, reactions, score, caption, imageData }
 }
 
+/// One year of the thread, styled after the iOS of that year.
+struct YearChapter: Identifiable, Sendable, Codable {
+    var year: Int
+    var messages: Int
+    var mine: Int
+    var busiestDay: DayCount?
+    var topWord: String?
+    var topEmoji: String?
+    /// The year's best message: most loved or funniest, else its longest.
+    var moment: Moment?
+    /// Photo paths to try, best first; `photoPath` is the first one found on this device.
+    var photoCandidates: [String] = []
+    var photoPath: String?
+
+    var id: Int { year }
+}
+
 struct Milestone: Identifiable, Sendable, Codable {
     var date: Date
     var title: String
@@ -109,6 +126,21 @@ extension WrappedStats {
             }
         }
 
+        // Each year's best moment and photo.
+        let cal = Calendar.current
+        for i in chapters.indices {
+            let y = chapters[i].year
+            let inYear: (Date) -> Bool = { cal.component(.year, from: $0) == y }
+            if let best = (loved + funny).filter({ inYear($0.message.date) }).max(by: { $0.score < $1.score }) {
+                chapters[i].moment = best
+            } else if let longest = content.filter({ inYear($0.date) && $0.text.count >= 20 }).max(by: { $0.text.count < $1.text.count }) {
+                chapters[i].moment = Moment(message: longest, sender: name(longest), reactions: [:], replies: [], score: 0)
+            }
+            chapters[i].photoCandidates = photoCandidates.filter { inYear($0.date) }
+                .sorted { $0.score == $1.score ? $0.date < $1.date : $0.score > $1.score }
+                .prefix(4).map(\.path)
+        }
+
         mostLoved = Self.spread(loved, count: 3, minDays: 30)
         let lovedIDs = Set(mostLoved.map(\.id))
         funniest = Self.spread(funny.filter { !lovedIDs.contains($0.id) }, count: 3, minDays: 14)
@@ -123,7 +155,9 @@ extension WrappedStats {
         }
         if let first = photoCandidates.first { ranked.append(first) }
         ranked += firstOfYear.keys.sorted().compactMap { firstOfYear[$0] }
-        photos = ranked.filter { seen.insert($0.path).inserted }.prefix(30).map { $0 }
+        let yearPaths = Set(chapters.flatMap(\.photoCandidates))
+        ranked = ranked.filter { seen.insert($0.path).inserted }
+        photos = Array(ranked.prefix(30)) + photoCandidates.filter { yearPaths.contains($0.path) && seen.insert($0.path).inserted }
 
         // The big dates.
         var marks: [Milestone] = []
@@ -164,7 +198,7 @@ extension WrappedStats {
     /// Keeps the photos whose files exist under `root` (iCloud-only attachments are skipped).
     mutating func resolvePhotos(root: URL?, limit: Int = 7) {
         let fm = FileManager.default
-        photos = Array(photos.lazy.compactMap { photo -> PhotoMoment? in
+        let resolved = photos.compactMap { photo -> PhotoMoment? in
             if photo.imageData != nil { return photo }
             guard let root else { return nil }
             var p = photo
@@ -174,7 +208,11 @@ extension WrappedStats {
                 return p
             }
             return nil
-        }.prefix(limit))
+        }
+        let found = Set(resolved.map(\.path))
+        for i in chapters.indices { chapters[i].photoPath = chapters[i].photoCandidates.first(where: found.contains) }
+        let keepForYears = Set(chapters.compactMap(\.photoPath))
+        photos = resolved.enumerated().filter { $0.offset < limit || keepForYears.contains($0.element.path) }.map(\.element)
     }
 
     /// Embeds downscaled JPEGs so the wrap can travel to another device.

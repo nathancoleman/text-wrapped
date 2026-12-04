@@ -53,8 +53,8 @@ enum DemoThread {
     static func messages() -> [ChatMessage] {
         var rng = SplitMix64(seed: 42)
         let cal = Calendar.current
-        let start = cal.date(from: DateComponents(year: 2023, month: 5, day: 14, hour: 19, minute: 42))!
-        let firstLove = cal.date(from: DateComponents(year: 2023, month: 8, day: 20))!
+        let start = cal.date(from: DateComponents(year: 2011, month: 6, day: 14, hour: 19, minute: 42))!
+        let firstLove = cal.date(from: DateComponents(year: 2012, month: 8, day: 20))!
         let end = Date()
         var out: [ChatMessage] = []
         var counter = 0
@@ -91,14 +91,22 @@ enum DemoThread {
 
         // Planted moments, so the memorable pages have something worth remembering.
         let planted: [(DateComponents, Bool, String, Reaction?, String?)] = [
-            (DateComponents(year: 2023, month: 8, day: 19, hour: 23, minute: 12), false,
+            (DateComponents(year: 2012, month: 8, day: 19, hour: 23, minute: 12), false,
              "ok I have to say it before I lose my nerve. I love you. like a lot. that's it that's the text", .love, "I love you too 🥹 I've been waiting for you to say it"),
-            (DateComponents(year: 2024, month: 2, day: 3, hour: 18, minute: 30), true,
+            (DateComponents(year: 2015, month: 2, day: 3, hour: 18, minute: 30), true,
              "the dog just stole an entire rotisserie chicken off the counter and is staring at me like I'm the problem", .laugh, "HAHAHAHA I'm crying 😂😂"),
-            (DateComponents(year: 2024, month: 9, day: 15, hour: 21, minute: 5), false,
+            (DateComponents(year: 2018, month: 9, day: 15, hour: 21, minute: 5), false,
              "I know today was hard but I'm so proud of you. you showed up for everyone and nobody saw how much it took. I did. I'm lucky I get to be the one who sees it", .love, "this means so much ❤️ thank you"),
-            (DateComponents(year: 2025, month: 4, day: 12, hour: 14, minute: 2), false,
+            (DateComponents(year: 2021, month: 4, day: 12, hour: 14, minute: 2), false,
              "update: I tried to parallel park and a crowd formed. a CROWD. someone clapped when I gave up", .laugh, "LMAOOO not the applause 😂"),
+            (DateComponents(year: 2013, month: 12, day: 24, hour: 22, minute: 10), false,
+             "ok I'm outside your parents' house with a pie I made myself and I am TERRIFIED. if your dad asks I bought it", .laugh, "HAHAHA he's going to know 😂 get in here"),
+            (DateComponents(year: 2016, month: 6, day: 2, hour: 9, minute: 15), true,
+             "I got the job!!!! the one I didn't think I had a shot at. you were the first person I wanted to tell", .love, "I KNEW IT. so proud of you ❤️"),
+            (DateComponents(year: 2019, month: 10, day: 5, hour: 20, minute: 40), false,
+             "remember when we got lost driving to that cabin and ended up eating gas station nachos on the hood of the car? still one of my favorite nights", .love, "best nachos of my life 🥹"),
+            (DateComponents(year: 2023, month: 7, day: 8, hour: 16, minute: 0), true,
+             "just watched the dog try to make friends with a statue for ten full minutes. he brought it a stick", .laugh, "LMAOOO he's so polite 😂"),
             (DateComponents(year: 2025, month: 11, day: 27, hour: 10, minute: 45), true,
              "happy thanksgiving to my favorite person. thank you for this year, for every dumb text and every long call. I'd pick you every time", .love, "you're going to make me cry at the table 😭 love you"),
         ]
@@ -112,7 +120,7 @@ enum DemoThread {
         while day < end {
             if rng.nextDouble() > 0.12 || plantedByDay[day] != nil {
                 let weekend = [1, 7].contains(cal.component(.weekday, from: day))
-                let burst = Int(rng.nextDouble() * (weekend ? 70 : 45)) + 3
+                let burst = Int(rng.nextDouble() * (weekend ? 50 : 30)) + 3
                 var t = day.addingTimeInterval(7 * 3600 + rng.nextDouble() * 4 * 3600)
                 var fromMe = rng.nextDouble() < 0.47
                 for _ in 0..<burst {
@@ -133,7 +141,7 @@ enum DemoThread {
                 }
 
                 // A photo every couple of weeks; some get a big reaction.
-                if rng.nextDouble() < 0.07 {
+                if rng.nextDouble() < 0.05 {
                     let pt = day.addingTimeInterval(13 * 3600 + rng.nextDouble() * 5 * 3600)
                     if pt < end {
                         let sender = rng.nextDouble() < 0.5
@@ -166,7 +174,7 @@ enum DemoThread {
             }
             // A three-week quiet spell in early 2025.
             let next = cal.date(byAdding: .day, value: 1, to: day)!
-            day = (cal.component(.year, from: next) == 2025 && cal.component(.month, from: next) == 1 && cal.component(.day, from: next) == 6)
+            day = (cal.component(.year, from: next) == 2020 && cal.component(.month, from: next) == 1 && cal.component(.day, from: next) == 6)
                 ? cal.date(byAdding: .day, value: 21, to: next)! : next
         }
         return out.sorted { $0.date < $1.date }

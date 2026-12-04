@@ -19,6 +19,11 @@ final class AppModel {
     private var attachmentsRoot: URL?
     /// iOS: wraps received from the Mac app.
     var savedWraps: [URL] = []
+    #if os(macOS)
+    let remote = RemoteServer()
+    #else
+    let remote = RemoteClient()
+    #endif
     private let contacts = ContactResolver()
 
     #if os(iOS)
@@ -34,9 +39,11 @@ final class AppModel {
 
     func start() async {
         #if os(macOS)
+        remote.start(model: self)
         await refreshLocal()
         #else
         loadSavedWraps()
+        remote.connect()
         guard database == nil, FileManager.default.fileExists(atPath: Self.storedURL.path) else { return }
         await open(Self.storedURL)
         #endif
@@ -107,6 +114,14 @@ final class AppModel {
     #if os(macOS)
     /// Snapshots the live Messages database on this Mac and opens the snapshot.
     func refreshLocal() async {
+        // `-demoOnly YES` serves just the demo thread, without Full Disk Access (for testing remote control).
+        if UserDefaults.standard.bool(forKey: "demoOnly") {
+            var demo = DemoThread.conversation
+            demo.messageCount = await Task.detached { DemoThread.messages().count }.value
+            conversations = [demo]
+            phase = .ready
+            return
+        }
         phase = .loading("Reading Messages on this Mac…")
         let src = Self.liveURL
         let dest = Self.storedURL
@@ -174,6 +189,16 @@ final class AppModel {
         }.value
         loadSavedWraps()
         return try await openWrap(saved)
+    }
+
+    /// Saves a wrap the Mac sent over the network and returns where it landed.
+    func saveWrap(_ data: Data, named title: String) throws -> URL {
+        try FileManager.default.createDirectory(at: Self.wrapsDirectory, withIntermediateDirectories: true)
+        let safe = title.replacingOccurrences(of: "/", with: "-").replacingOccurrences(of: ":", with: "-")
+        let url = Self.wrapsDirectory.appending(path: "\(safe).textwrap")
+        try data.write(to: url, options: .atomic)
+        loadSavedWraps()
+        return url
     }
 
     func openWrap(_ url: URL) async throws -> WrappedStats {

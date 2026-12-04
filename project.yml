@@ -35,6 +35,11 @@ targets:
         ITSAppUsesNonExemptEncryption: false
         NSContactsUsageDescription: Text Wrapped matches phone numbers and emails in your Messages database to names. Contacts never leave your phone.
         LSSupportsOpeningDocumentsInPlace: false
+        NSLocalNetworkUsageDescription: Text Wrapped connects to Text Wrapped on your Mac over Wi-Fi so your Mac can build recaps for you.
+        NSBonjourServices: [_textwrap._tcp]
+        CFBundleURLTypes:
+          - CFBundleURLName: dev.nathancoleman.TextWrapped
+            CFBundleURLSchemes: [textwrapped]
         UTExportedTypeDeclarations: &wraptype
           - UTTypeIdentifier: dev.nathancoleman.textwrap
             UTTypeDescription: Text Wrapped recap
@@ -74,6 +79,8 @@ targets:
         NSHumanReadableCopyright: Copyright © 2026 Nathan Coleman. MIT License.
         NSContactsUsageDescription: Text Wrapped matches phone numbers and emails in your Messages history to names. Contacts never leave your Mac.
         UTExportedTypeDeclarations: *wraptype
+        NSLocalNetworkUsageDescription: Text Wrapped lets your paired iPhone ask this Mac to build recaps over Wi-Fi.
+        NSBonjourServices: [_textwrap._tcp]
     entitlements:
       path: Mac/TextWrapped.entitlements
       properties:

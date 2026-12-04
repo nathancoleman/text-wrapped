@@ -34,6 +34,7 @@ struct TextWrappedApp: App {
 #if os(iOS)
 struct RootView: View {
     @Environment(AppModel.self) private var model
+    @Environment(\.scenePhase) private var scenePhase
     @State private var story: WrappedStats?
     @State private var building: String?
     @State private var error: String?
@@ -60,7 +61,14 @@ struct RootView: View {
             // Launch with `-demoPage N` to jump straight into page N of the demo (used for screenshots).
             if UserDefaults.standard.object(forKey: "demoPage") != nil { open(DemoThread.conversation) }
         }
-        .onOpenURL { openWrap($0, receive: true) }
+        .onOpenURL { url in
+            if url.scheme == "textwrapped" {
+                if !model.remote.pair(with: url) { error = "That pairing code didn't work. Scan it again from the Mac." }
+            } else {
+                openWrap(url, receive: true)
+            }
+        }
+        .onChange(of: scenePhase) { _, phase in if phase == .active { model.remote.connect() } }
         .alert("Couldn't build the recap", isPresented: .constant(error != nil), presenting: error) { _ in
             Button("OK") { error = nil }
         } message: { Text($0) }

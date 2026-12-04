@@ -1,44 +1,62 @@
 import SwiftUI
 
-enum StoryPage: Hashable, CaseIterable {
-    case intro, firstMessage, milestones, total, split, starter, reply, lovedMessages, biggestDay, topPhoto, clock, streak, funniest, words, signature, photos, emoji, reactions, love, years, summary
+/// The story walks forward in time: where it started, one chapter per year (each styled after
+/// that year's iOS), then the all-time recap in today's style.
+enum StoryPage: Hashable {
+    case intro, firstMessage
+    case year(Int)
+    case milestones, total, split, starter, reply, lovedMessages, clock, streak, funniest, words, signature, photos, emoji, reactions, love, summary
+
+    static let recap: [StoryPage] = [
+        .milestones, .total, .split, .starter, .reply, .lovedMessages, .clock, .streak,
+        .funniest, .words, .signature, .photos, .emoji, .reactions, .love, .summary,
+    ]
 
     var palette: Palette {
         switch self {
         case .intro: .electric
         case .firstMessage: .candy
+        case .year(let y): [Palette.sunset, .ocean, .lime, .candy, .ember, .electric, .mint][abs(y) % 7]
         case .milestones: .midnight
-        case .lovedMessages: .candy
-        case .topPhoto: .midnight
-        case .funniest: .sunset
-        case .photos: .ocean
         case .total: .sunset
         case .split: .ocean
         case .starter: .lime
         case .reply: .ember
-        case .biggestDay: .electric
+        case .lovedMessages: .candy
         case .clock: .midnight
         case .streak: .sunset
+        case .funniest: .sunset
         case .words: .mint
         case .signature: .candy
+        case .photos: .ocean
         case .emoji: .lime
         case .reactions: .ocean
         case .love: .sunset
-        case .years: .ember
         case .summary: .midnight
+        }
+    }
+
+    func era(in stats: WrappedStats) -> Era {
+        switch self {
+        case .intro, .firstMessage: Era.of(year: stats.firstYear)
+        case .year(let y): Era.of(year: y)
+        default: .glass
         }
     }
 }
 
 extension WrappedStats {
+    var firstYear: Int { firstMessage.map { Calendar.current.component(.year, from: $0.date) } ?? Calendar.current.component(.year, from: Date()) }
+
     var pages: [StoryPage] {
-        StoryPage.allCases.filter { page in
+        var pages: [StoryPage] = [.intro]
+        if firstMessage.map({ !$0.text.isEmpty }) ?? false { pages.append(.firstMessage) }
+        pages += chapters.filter { $0.messages >= 10 }.map { .year($0.year) }
+        pages += StoryPage.recap.filter { page in
             switch page {
-            case .firstMessage: firstMessage.map { !$0.text.isEmpty } ?? false
             case .milestones: milestones.count >= 3
             case .lovedMessages: !mostLoved.isEmpty
             case .funniest: !funniest.isEmpty
-            case .topPhoto: !photos.isEmpty
             case .photos: photos.count >= 3
             case .starter, .reply: !isGroup && me.messages > 0 && them.messages > 0
             case .signature: !isGroup && (!me.signatureWords.isEmpty || !them.signatureWords.isEmpty)
@@ -46,11 +64,11 @@ extension WrappedStats {
             case .emoji: !topEmojis.isEmpty
             case .reactions: me.reactionTotal + them.reactionTotal + me.laughs + them.laughs > 0
             case .love: me.loveYous + them.loveYous > 0
-            case .years: perYear.count >= 2
             case .streak: (longestStreak?.days ?? 0) >= 2
             default: true
             }
         }
+        return pages
     }
 }
 
@@ -58,6 +76,7 @@ struct StoryView: View {
     let stats: WrappedStats
     @Environment(\.dismiss) private var dismiss
     @State private var index: Int
+    @State private var cardImage: PlatformImage?
 
     /// Embedded stories (the Mac detail pane) have no close button and loop back to the start.
     let embedded: Bool
@@ -70,10 +89,12 @@ struct StoryView: View {
 
     var body: some View {
         let pages = stats.pages
+        let page = pages[index]
+        let chromeInk: Color = page.era(in: stats).isLight ? Color(hex: 0x1C1C1E) : .white
         GeometryReader { geo in
             ZStack(alignment: .top) {
-                StoryCard(page: pages[index], stats: stats)
-                    .id(pages[index])
+                StoryCard(page: page, stats: stats)
+                    .id(page)
                     .transition(.asymmetric(insertion: .opacity.combined(with: .scale(scale: 1.04)), removal: .opacity))
                     .contentShape(Rectangle())
                     .onTapGesture { location in
@@ -87,13 +108,20 @@ struct StoryView: View {
                     HStack(spacing: 4) {
                         ForEach(pages.indices, id: \.self) { i in
                             Capsule()
-                                .fill(.white.opacity(i <= index ? 0.95 : 0.3))
+                                .fill(chromeInk.opacity(i <= index ? 0.95 : 0.3))
                                 .frame(height: 3)
                         }
                     }
-                    HStack {
-                        Text("TEXT WRAPPED").font(.label(12, .heavy)).tracking(2)
+                    HStack(spacing: 6) {
+                        Text(chromeLabel(page)).font(.label(12, .heavy)).tracking(2)
                         Spacer()
+                        if let cardImage {
+                            ShareLink(item: Image(platformImage: cardImage), preview: SharePreview("Text Wrapped", image: Image(platformImage: cardImage))) {
+                                Image(systemName: "square.and.arrow.up").font(.system(size: 15, weight: .bold)).padding(8)
+                            }
+                            .buttonStyle(.plain)
+                            .help("Share this card")
+                        }
                         if !embedded {
                             Button { dismiss() } label: {
                                 Image(systemName: "xmark").font(.system(size: 15, weight: .bold)).padding(8)
@@ -102,11 +130,17 @@ struct StoryView: View {
                         }
                     }
                 }
-                .foregroundStyle(.white)
-                .shadow(color: .black.opacity(0.25), radius: 6)
+                .foregroundStyle(chromeInk)
+                .shadow(color: .black.opacity(chromeInk == .white ? 0.25 : 0), radius: 6)
                 .padding(.horizontal, 14)
                 .padding(.top, 6)
+                .animation(.easeInOut, value: chromeInk == .white)
             }
+        }
+        .task(id: index) {
+            cardImage = nil
+            try? await Task.sleep(for: .milliseconds(150))
+            cardImage = StoryRenderer.image(of: page, stats: stats)
         }
         #if os(macOS)
         .focusable()
@@ -120,6 +154,11 @@ struct StoryView: View {
         .sensoryFeedback(.selection, trigger: index)
     }
 
+    private func chromeLabel(_ page: StoryPage) -> String {
+        if case .year(let y) = page { return "\(y) · \(Era.iOSName(year: y))".uppercased() }
+        return "TEXT WRAPPED"
+    }
+
     private func step(_ delta: Int, count: Int) {
         let next = index + delta
         guard next >= 0 else { return }
@@ -131,21 +170,54 @@ struct StoryView: View {
     }
 }
 
-/// Layout shared by every page: background, eyebrow, content centered vertically.
+/// Renders story cards to images for the share sheet.
+@MainActor
+enum StoryRenderer {
+    static let size = CGSize(width: 360, height: 640)
+
+    static func image(of page: StoryPage, stats: WrappedStats) -> PlatformImage? {
+        let content = StoryCard(page: page, stats: stats)
+            .environment(\.staticRender, true)
+            .frame(width: size.width, height: size.height)
+            .clipped()
+        let renderer = ImageRenderer(content: content)
+        renderer.scale = 3
+        #if os(iOS)
+        return renderer.uiImage
+        #else
+        return renderer.nsImage
+        #endif
+    }
+
+    static func allImages(stats: WrappedStats) async -> [PlatformImage] {
+        var images: [PlatformImage] = []
+        for page in stats.pages {
+            if let image = image(of: page, stats: stats) { images.append(image) }
+            await Task.yield()
+        }
+        return images
+    }
+}
+
+/// Layout shared by every page: era background, eyebrow, content centered vertically.
 struct CardScaffold<Content: View>: View {
+    @Environment(\.era) private var era
     let palette: Palette
     let eyebrow: String
+    var barTitle: String?
     @ViewBuilder var content: Content
 
     var body: some View {
+        let ink = (era == .widget || era == .glass) ? palette.ink : era.ink
         ZStack {
-            GradientBackground(palette: palette)
+            EraBackground(era: era, palette: palette, title: barTitle)
             VStack(alignment: .leading, spacing: 22) {
-                Spacer(minLength: 90)
-                Text(eyebrow.uppercased())
-                    .font(.label(14, .heavy))
-                    .tracking(2.5)
+                Spacer(minLength: era == .classic && barTitle != nil ? 140 : 90)
+                Text(era == .classic ? eyebrow : eyebrow.uppercased())
+                    .font(era == .classic ? era.text(15, bold: true) : .label(14, .heavy))
+                    .tracking(era == .classic ? 0 : 2.5)
                     .opacity(0.75)
+                    .eraEmboss(era)
                     .reveal()
                 content
                 Spacer(minLength: 60)
@@ -153,7 +225,7 @@ struct CardScaffold<Content: View>: View {
             }
             .padding(.horizontal, 28)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
-            .foregroundStyle(palette.ink)
+            .foregroundStyle(ink)
         }
     }
 }

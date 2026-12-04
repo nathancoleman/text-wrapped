@@ -6,7 +6,10 @@ A Wrapped-style recap of your entire Messages thread with one person (or group c
 
 ![Memorable moments](docs/moments.jpg)
 
-Pick a thread and tap through a story of it:
+![Each year in the style of its iOS](docs/eras.jpg)
+
+Pick a thread and tap through a story of it. The story walks forward through the years, and each year's chapter is dressed as the iOS of that year: pinstripes and glossy bubbles for iOS 4–6, flat ultra-thin type for iOS 7–10, bold titles for iOS 11–12, dark mode for iOS 13, widgets for iOS 14–18, and Liquid Glass for today.
+
 
 - Where it started: the date and the first text
 - The big dates: first photo, first "love you" (and who said it first), message #10,000, back in touch after a quiet spell
@@ -27,7 +30,21 @@ Pick a thread and tap through a story of it:
 
 Everything runs on your own devices. No accounts, no servers, no analytics, no network requests. Contacts are read only to turn phone numbers into names. The imported database is stored in the app's sandbox, excluded from backups, and can be deleted from the thread list menu.
 
-## Send a wrap from your Mac to your iPhone
+## Drive the Mac from your iPhone
+
+The Mac has your whole Messages history (photos included) and does the heavy lifting; the iPhone is the remote.
+
+1. In the Mac app, click **Pair iPhone** (toolbar). It shows a QR code.
+2. Scan it with the iPhone's Camera. Text Wrapped opens and pairs.
+3. On the iPhone, tap **Pick a thread**. You see the Mac's threads; tap one and the Mac builds the wrap and sends it back.
+
+Both devices need to be on the same network with Text Wrapped open on the Mac. The QR code holds a random 32-character secret that becomes a TLS pre-shared key, so only a paired iPhone can connect and everything on the wire is encrypted. After 20 failed handshakes the Mac stops listening until you reset pairing. **Reset Pairing** in the same sheet makes a new secret.
+
+## Sharing with friends
+
+Every card has a share button that exports it as an image (1080×1920, story-sized) through the system share sheet: Messages, Instagram Stories, Photos, AirDrop. The last card can share the summary or every card at once.
+
+## Send a wrap file from your Mac
 
 The best way to use it: the Mac does the work, the phone plays the result. Pick a thread in the Mac app and click **Send to iPhone** (AirDrop, or save to iCloud Drive). That makes a small `.textwrap` file holding the finished recap and the chosen photos, downscaled. Open it on the iPhone and it plays right away; received wraps stay on the home screen to replay.
 

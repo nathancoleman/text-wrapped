@@ -31,6 +31,8 @@ struct HomeView: View {
                             .background(.red.opacity(0.35), in: .rect(cornerRadius: 16))
                     }
 
+                    RemoteMacSection(onOpenWrap: { onOpenWrap($0, false) }).reveal(0.12)
+
                     if !model.savedWraps.isEmpty {
                         VStack(alignment: .leading, spacing: 12) {
                             Text("Sent from your Mac").font(.label(22, .heavy))
@@ -46,18 +48,6 @@ struct HomeView: View {
                         .background(.white.opacity(0.12), in: .rect(cornerRadius: 24))
                         .reveal(0.15)
                     }
-
-                    VStack(alignment: .leading, spacing: 18) {
-                        Text("Wrap a thread on your Mac").font(.label(22, .heavy))
-                        Text("Your Mac already has your whole Messages history, photos included. The Mac app does the work and sends the finished recap here.")
-                            .font(.label(16, .medium)).opacity(0.85)
-                        Step(n: 1, text: "Open Text Wrapped on your Mac and pick a thread.")
-                        Step(n: 2, text: "Click Send to iPhone and choose AirDrop (or save it to iCloud Drive).")
-                        Step(n: 3, text: "Open it here. It's saved on this screen to replay any time.")
-                    }
-                    .padding(20)
-                    .background(.white.opacity(0.12), in: .rect(cornerRadius: 24))
-                    .reveal(0.2)
 
                     VStack(spacing: 12) {
                         Button { importing = true } label: {

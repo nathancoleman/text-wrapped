@@ -57,6 +57,7 @@ struct WrappedStats: Identifiable, Sendable, Codable {
     var photos: [PhotoMoment] = []
     var milestones: [Milestone] = []
     var firstLoveYou: Moment?
+    var chapters: [YearChapter] = []
 
     var peakHour: Int { hours.indices.max { hours[$0] < hours[$1] } ?? 0 }
     var peakWeekday: Int { weekdays.indices.max { weekdays[$0] < weekdays[$1] } ?? 0 }
@@ -98,6 +99,9 @@ extension WrappedStats {
         var dayCounts: [Date: Int] = [:]
         var monthCounts: [Date: Int] = [:]
         var yearCounts: [Int: Int] = [:]
+        var yearMine: [Int: Int] = [:]
+        var yearWords: [Int: [String: Int]] = [:]
+        var yearEmojis: [Int: [String: Int]] = [:]
         var senderCounts: [String: Int] = [:]
         var allWords: [String: Int] = [:]
         var myWords: [String: Int] = [:]
@@ -119,7 +123,9 @@ extension WrappedStats {
             if let month = calendar.date(from: DateComponents(year: parts.year, month: parts.month)) {
                 monthCounts[month, default: 0] += 1
             }
-            yearCounts[parts.year ?? 0, default: 0] += 1
+            let year = parts.year ?? 0
+            yearCounts[year, default: 0] += 1
+            if m.isFromMe { yearMine[year, default: 0] += 1 }
             if hour < 4 { side.lateNight += 1 }
             if m.hasAttachment { side.attachments += 1 }
 
@@ -144,9 +150,13 @@ extension WrappedStats {
                 if TextAnalysis.saysLoveYou(text: m.text, words: words) { side.loveYous += 1 }
                 for w in words where TextAnalysis.isInteresting(w) {
                     allWords[w, default: 0] += 1
+                    yearWords[year, default: [:]][w, default: 0] += 1
                     if m.isFromMe { myWords[w, default: 0] += 1 } else { theirWords[w, default: 0] += 1 }
                 }
-                for e in TextAnalysis.emojis(in: m.text) { emojis[e, default: 0] += 1 }
+                for e in TextAnalysis.emojis(in: m.text) {
+                    emojis[e, default: 0] += 1
+                    yearEmojis[year, default: [:]][e, default: 0] += 1
+                }
                 if m.text.count > (stats.longestMessage?.text.count ?? 0), !m.text.hasPrefix("http") {
                     stats.longestMessage = m
                 }
@@ -161,6 +171,15 @@ extension WrappedStats {
         if let best = dayCounts.max(by: { $0.value < $1.value }) { stats.busiestDay = DayCount(date: best.key, count: best.value) }
         if let best = monthCounts.max(by: { $0.value < $1.value }) { stats.busiestMonth = DayCount(date: best.key, count: best.value) }
         stats.perYear = yearCounts.sorted { $0.key < $1.key }.map { Ranked(label: String($0.key), count: $0.value) }
+        var yearBusiest: [Int: DayCount] = [:]
+        for (day, count) in dayCounts {
+            let y = calendar.component(.year, from: day)
+            if count > (yearBusiest[y]?.count ?? 0) { yearBusiest[y] = DayCount(date: day, count: count) }
+        }
+        stats.chapters = yearCounts.keys.sorted().map { y in
+            YearChapter(year: y, messages: yearCounts[y] ?? 0, mine: yearMine[y] ?? 0, busiestDay: yearBusiest[y],
+                        topWord: Self.top(yearWords[y] ?? [:], 1).first?.label, topEmoji: Self.top(yearEmojis[y] ?? [:], 1).first?.label)
+        }
 
         var run = 0, runStart = days.first!, best: (Date, Int) = (days.first!, 0)
         var prevDay: Date?

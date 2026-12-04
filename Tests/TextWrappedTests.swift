@@ -95,7 +95,14 @@ final class StatsTests: XCTestCase {
         XCTAssertGreaterThan(s.total, 1000)
         var withPhotos = s
         withPhotos.resolvePhotos(root: DemoThread.preparePhotos())
-        XCTAssertEqual(withPhotos.pages.count, StoryPage.allCases.count)
+        XCTAssertEqual(withPhotos.pages.filter { if case .year = $0 { false } else { true } }.count, StoryPage.recap.count + 2)
+        // One chapter per year, 2011 through this year, each with a moment.
+        let years = withPhotos.pages.compactMap { if case .year(let y) = $0 { y } else { nil } }
+        XCTAssertEqual(years.first, 2011)
+        XCTAssertEqual(years.count, Calendar.current.component(.year, from: Date()) - 2011 + 1)
+        XCTAssertTrue(withPhotos.chapters.allSatisfy { $0.moment != nil })
+        XCTAssertGreaterThan(withPhotos.chapters.filter { $0.photoPath != nil }.count, 10)
+        XCTAssertEqual(Set(years.map(Era.of(year:))), [.classic, .flat, .bold, .boldDark, .widget, .glass])
     }
 }
 

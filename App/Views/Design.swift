@@ -50,15 +50,17 @@ struct GradientBackground: View {
 
 struct Reveal: ViewModifier {
     let delay: Double
-    @State private var shown = false
+    @Environment(\.staticRender) private var staticRender
+    @State private var appeared = false
 
     func body(content: Content) -> some View {
-        content
+        let shown = appeared || staticRender
+        return content
             .opacity(shown ? 1 : 0)
             .offset(y: shown ? 0 : 28)
             .blur(radius: shown ? 0 : 8)
             .onAppear {
-                withAnimation(.spring(response: 0.7, dampingFraction: 0.82).delay(delay)) { shown = true }
+                withAnimation(.spring(response: 0.7, dampingFraction: 0.82).delay(delay)) { appeared = true }
             }
     }
 }
@@ -71,10 +73,11 @@ extension View {
 struct CountUp: View {
     let value: Int
     var delay: Double = 0.2
+    @Environment(\.staticRender) private var staticRender
     @State private var shown: Double = 0
 
     var body: some View {
-        CountingText(value: shown)
+        CountingText(value: staticRender ? Double(value) : shown)
             .onAppear {
                 withAnimation(.easeOut(duration: 1.4).delay(delay)) { shown = Double(value) }
             }

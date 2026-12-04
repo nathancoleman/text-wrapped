@@ -12,6 +12,7 @@ struct MacRootView: View {
     @State private var search = ""
     @State private var importing = false
     @State private var wrapURL: URL?
+    @State private var pairing = false
 
     private var threads: [Conversation] {
         let base = model.conversations.filter { $0.messageCount >= 10 }
@@ -38,6 +39,12 @@ struct MacRootView: View {
                     Button { Task { await model.refreshLocal() } } label: { Label("Reload Messages", systemImage: "arrow.clockwise") }
                         .help("Reload Messages (⌘R)")
                 }
+                ToolbarItem {
+                    Button { pairing = true } label: {
+                        Label("Pair iPhone", systemImage: model.remote.connectedDevices > 0 ? "iphone.radiowaves.left.and.right" : "iphone")
+                    }
+                    .help(model.remote.connectedDevices > 0 ? "iPhone connected" : "Pair your iPhone")
+                }
             }
         } detail: {
             detail
@@ -50,6 +57,7 @@ struct MacRootView: View {
                 }
         }
         .navigationTitle("Text Wrapped")
+        .sheet(isPresented: $pairing) { PairingSheet() }
         .task {
             // Launch with `-demoPage N` to open the demo (used for screenshots).
             if UserDefaults.standard.object(forKey: "demoPage") != nil { selection = DemoThread.conversation.id }
