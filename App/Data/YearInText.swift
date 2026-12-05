@@ -27,6 +27,7 @@ struct YearInText: Identifiable, Sendable, Codable {
     var hours = Array(repeating: 0, count: 24)
     var topEmojis: [Ranked] = []
     var topWords: [Ranked] = []
+    var topPhrases: [Ranked]?
     var medianReply: TimeInterval?
     var lateNight = 0
     var photosSent = 0
@@ -63,7 +64,7 @@ extension YearInText {
         var dayConv: [Date: [Int: Int]] = [:]
         var lastInConv: [Int: ChatMessage] = [:]
         var replyTimes: [TimeInterval] = []
-        var words: [String: Int] = [:], emojis: [String: Int] = [:]
+        var words: [String: Int] = [:], emojis: [String: Int] = [:], phrases: [String: Int] = [:]
         var reactionsOn: [String: [Reaction: Int]] = [:]
         var mine: [String: (message: ChatMessage, conv: Int)] = [:]
 
@@ -94,7 +95,9 @@ extension YearInText {
                     if gap < 12 * 3600 { replyTimes.append(gap) }
                 }
                 if !m.text.isEmpty {
-                    for w in TextAnalysis.words(in: m.text) where TextAnalysis.isInteresting(w) { words[w, default: 0] += 1 }
+                    let tokens = TextAnalysis.words(in: m.text)
+                    for w in tokens where TextAnalysis.isInteresting(w) { words[w, default: 0] += 1 }
+                    for p in TextAnalysis.phrases(in: tokens) { phrases[p, default: 0] += 1 }
                     for e in TextAnalysis.emojis(in: m.text) { emojis[e, default: 0] += 1 }
                     if !m.guid.isEmpty { mine[m.guid] = (m, conv) }
                     if y.firstText == nil {
@@ -153,6 +156,7 @@ extension YearInText {
         }
 
         y.medianReply = replyTimes.isEmpty ? nil : replyTimes.sorted()[replyTimes.count / 2]
+        y.topPhrases = TextAnalysis.topPhrases(phrases)
         y.topWords = words.sorted { $0.value == $1.value ? $0.key < $1.key : $0.value > $1.value }.prefix(6).map { Ranked(label: $0.key, count: $0.value) }
         y.topEmojis = emojis.sorted { $0.value == $1.value ? $0.key < $1.key : $0.value > $1.value }.prefix(5).map { Ranked(label: $0.key, count: $0.value) }
 

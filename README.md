@@ -21,7 +21,7 @@ Pick a thread and tap through a story of it. It opens with your photo and your f
 - Your biggest day and busiest month
 - When you text: peak hour, favorite weekday, after-midnight texts
 - Longest daily streak and longest quiet spell
-- Top words, each person's signature words, top emoji
+- Top words and most-used two- and three-word phrases, each person's signature words, top emoji
 - Laughs, tapbacks, and "love you"s
 - Left on read: who reads and doesn't reply for 6+ hours, the longest wait, and how fast each of you replies after reading (needs read receipts)
 - Habits, you vs. them: double texts, last word, who starts and ends the day, sorrys, questions, ALL CAPS, links, edited and unsent texts

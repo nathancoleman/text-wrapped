@@ -441,15 +441,38 @@ private struct WordsCard: View {
 
     var body: some View {
         CardScaffold(palette: palette, eyebrow: "Your top words") {
-            VStack(alignment: .leading, spacing: 4) {
-                ForEach(Array(stats.topWords.prefix(6).enumerated()), id: \.element.id) { i, word in
+            RankedWordList(words: Array(stats.topWords.prefix(6)), phrases: stats.topPhrases ?? [])
+        }
+    }
+}
+
+/// Top words big, then the most-used phrases beneath them.
+struct RankedWordList: View {
+    let words: [Ranked]
+    let phrases: [Ranked]
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            ForEach(Array(words.enumerated()), id: \.offset) { i, word in
+                HStack(alignment: .firstTextBaseline) {
+                    Text("\(i + 1)").font(.label(18, .heavy)).opacity(0.5).frame(width: 26, alignment: .leading)
+                    Text(word.label).font(.display(i == 0 ? 54 : max(28, 44 - CGFloat(i) * 4))).lineLimit(1).minimumScaleFactor(0.1)
+                    Spacer()
+                    Text(word.count.formatted()).font(.label(16, .bold)).opacity(0.7).monospacedDigit()
+                }
+                .reveal(0.15 + Double(i) * 0.12)
+            }
+            if !phrases.isEmpty {
+                Text("TOP PHRASES").font(.label(13, .heavy)).tracking(2).opacity(0.7).padding(.top, 18)
+                    .reveal(0.15 + Double(words.count) * 0.12)
+                ForEach(Array(phrases.enumerated()), id: \.offset) { i, p in
                     HStack(alignment: .firstTextBaseline) {
-                        Text("\(i + 1)").font(.label(18, .heavy)).opacity(0.5).frame(width: 26, alignment: .leading)
-                        Text(word.label).font(.display(i == 0 ? 54 : max(28, 44 - CGFloat(i) * 4))).lineLimit(1).minimumScaleFactor(0.1)
-                        Spacer()
-                        Text(word.count.formatted()).font(.label(16, .bold)).opacity(0.7).monospacedDigit()
+                        Text("“\(p.label)”").font(.display(24)).fixedSize(horizontal: false, vertical: true)
+                        Spacer(minLength: 8)
+                        Text(p.count.formatted()).font(.label(15, .bold)).opacity(0.7).monospacedDigit()
                     }
-                    .reveal(0.15 + Double(i) * 0.12)
+                    .padding(.vertical, 2)
+                    .reveal(0.3 + Double(words.count + i) * 0.1)
                 }
             }
         }

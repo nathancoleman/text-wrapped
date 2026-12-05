@@ -554,3 +554,13 @@ final class VocabularyTests: XCTestCase {
         XCTAssertEqual(Set(blorbo.users.map(\.label)), ["You", "Caylie"])
     }
 }
+
+final class TopPhrasesTests: XCTestCase {
+    func testPhrasesSkipFillerAndOverlaps() {
+        XCTAssertTrue(TextAnalysis.phrases(in: ["do", "you", "know"]).isEmpty, "filler-only phrases don't count")
+        XCTAssertTrue(TextAnalysis.phrases(in: ["taco", "tuesday"]).contains("taco tuesday"))
+        let top = TextAnalysis.topPhrases(["taco tuesday": 40, "taco tuesday again": 38, "dinner plans": 12, "big dinner plans": 4, "rare one": 2])
+        XCTAssertEqual(top.map(\.label), ["taco tuesday", "dinner plans", "big dinner plans"],
+                       "'taco tuesday again' is nearly every 'taco tuesday', so it's dropped; 'rare one' is under the minimum")
+    }
+}

@@ -203,17 +203,7 @@ struct YearInTextCard: View {
                     }
                     .reveal(0.1)
                 }
-                VStack(alignment: .leading, spacing: 4) {
-                    ForEach(Array(year.topWords.enumerated()), id: \.element.id) { i, w in
-                        HStack(alignment: .firstTextBaseline) {
-                            Text("\(i + 1)").font(.label(16, .heavy)).opacity(0.5).frame(width: 24, alignment: .leading)
-                            Text(w.label).font(era.display(i == 0 ? 44 : 30)).lineLimit(1).minimumScaleFactor(0.1)
-                            Spacer()
-                            Text(w.count.formatted()).font(.label(15, .bold)).opacity(0.7)
-                        }
-                        .reveal(0.3 + Double(i) * 0.1)
-                    }
-                }
+                RankedWordList(words: year.topWords, phrases: year.topPhrases ?? [])
             }
         case .loved:
             CardScaffold(palette: p, eyebrow: "Your texts that landed") {

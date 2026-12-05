@@ -52,6 +52,8 @@ struct WrappedStats: Identifiable, Sendable, Codable {
     var longestStreak: Streak?
     var longestSilence: Span?
     var topWords: [Ranked] = []
+    /// The most-used two- and three-word phrases (optional so older wraps still open).
+    var topPhrases: [Ranked]?
     var topEmojis: [Ranked] = []
     var longestMessage: ChatMessage?
     var mostLoved: [Moment] = []
@@ -123,6 +125,7 @@ extension WrappedStats {
         var yearEmojis: [Int: [String: Int]] = [:]
         var senderCounts: [String: Int] = [:]
         var allWords: [String: Int] = [:]
+        var allPhrases: [String: Int] = [:]
         var myWords: [String: Int] = [:]
         var theirWords: [String: Int] = [:]
         var emojis: [String: Int] = [:]
@@ -167,6 +170,7 @@ extension WrappedStats {
                 if m.text.contains("?") { side.questions += 1 }
                 side.laughs += TextAnalysis.laughCount(text: m.text, words: words)
                 if TextAnalysis.saysLoveYou(text: m.text, words: words) { side.loveYous += 1 }
+                for p in TextAnalysis.phrases(in: words) { allPhrases[p, default: 0] += 1 }
                 for w in words where TextAnalysis.isInteresting(w) {
                     allWords[w, default: 0] += 1
                     yearWords[year, default: [:]][w, default: 0] += 1
@@ -215,6 +219,7 @@ extension WrappedStats {
         stats.longestStreak = Streak(start: best.0, days: best.1)
 
         stats.topWords = Self.top(allWords, 8)
+        stats.topPhrases = TextAnalysis.topPhrases(allPhrases)
         stats.topEmojis = Self.top(emojis, 5)
         stats.me.signatureWords = TextAnalysis.signatureWords(mine: myWords, theirs: theirWords)
         stats.them.signatureWords = TextAnalysis.signatureWords(mine: theirWords, theirs: myWords)
@@ -243,6 +248,34 @@ extension WrappedStats {
 }
 
 enum TextAnalysis {
+    /// The two- and three-word groups in a message worth counting: at least one real word in them,
+    /// not just filler like "i know" or "do you".
+    static func phrases(in words: [String]) -> [String] {
+        var out: [String] = []
+        for n in [2, 3] where words.count >= n {
+            for i in 0...(words.count - n) {
+                let gram = words[i..<(i + n)]
+                guard gram.allSatisfy({ $0.count >= 2 && !isLaugh($0) }), gram.contains(where: isInteresting) else { continue }
+                out.append(gram.joined(separator: " "))
+            }
+        }
+        return out
+    }
+
+    /// The most-used phrases, without near-duplicates: a shorter phrase is dropped when nearly all its
+    /// uses are inside a longer one already picked ("love you so" vs "love you so much"), and the other way round.
+    static func topPhrases(_ counts: [String: Int], limit: Int = 5, minimum: Int = 3) -> [Ranked] {
+        var picked: [Ranked] = []
+        for (phrase, count) in counts.sorted(by: { $0.value != $1.value ? $0.value > $1.value : $0.key < $1.key }) where count >= minimum {
+            guard picked.count < limit else { break }
+            let overlaps = picked.contains { p in
+                (p.label.contains(phrase) || phrase.contains(p.label)) && Double(min(p.count, count)) >= 0.75 * Double(max(p.count, count))
+            }
+            if !overlaps { picked.append(Ranked(label: phrase, count: count)) }
+        }
+        return picked
+    }
+
     static func words(in text: String) -> [String] {
         text.lowercased()
             .split(whereSeparator: \.isWhitespace)
