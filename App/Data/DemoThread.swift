@@ -139,6 +139,7 @@ enum DemoThread {
             "call me when you're free", "ok that's hilarious", "new episode is out!!", "I'm so tired", "coffee?",
             "where are you", "home now", "good morning ☀️", "night 😴", "climbing tomorrow?", "send me that photo",
             "ugh work", "you're the best", "wanna do brunch sunday", "booked it!", "lol", "🥹", "on the train",
+            "that was a total snackrifice", "pure blorbo behavior", "feeling very blorbo today", "certified goblin hours",
         ]
         let theirs = [
             "hahaha", "yes!!", "dinner sounds amazing", "omg 😂😂", "love you too", "be there in 10", "I'm outside",
@@ -146,6 +147,7 @@ enum DemoThread {
             "this song is stuck in my head", "brunch yes", "running late 🙃", "good morning!!", "sleep well ❤️",
             "look at this sunset", "😍", "tacos tonight?", "you up?", "I got the tickets!!", "lmaooo", "ok ok",
             "coffee always ☕️", "miss you more", "heading home", "that's wild", "proud of you",
+            "worth the snackrifice honestly", "blorbo", "it's goblin hours again", "we are so back in goblin hours",
         ]
 
         // Planted moments, so the memorable pages have something worth remembering.

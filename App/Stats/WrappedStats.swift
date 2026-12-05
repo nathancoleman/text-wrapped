@@ -71,6 +71,8 @@ struct WrappedStats: Identifiable, Sendable, Codable {
     var senderPhotos: [String: Data]?
     /// Per-person tallies (optional so older wraps still open).
     var people: [PersonStats]?
+    /// The thread's own words and phrases (optional so older wraps still open).
+    var vocabulary: [VocabEntry]?
     /// You first, then the people in the thread. Optional so older wrap files still open.
     var avatars: [Avatar]?
     /// Messages right after the first text, shown faded for context.
@@ -218,7 +220,7 @@ extension WrappedStats {
         stats.them.signatureWords = TextAnalysis.signatureWords(mine: theirWords, theirs: myWords)
         stats.leaderboard = senderCounts
             .map { Ranked(label: $0.key.isEmpty ? "You" : nameFor($0.key), count: $0.value) }
-            .sorted { $0.count > $1.count }
+            .sorted { $0.count != $1.count ? $0.count > $1.count : $0.label < $1.label }
 
         for keyPath in [\WrappedStats.me, \WrappedStats.them] {
             let times = stats[keyPath: keyPath].replyTimes.sorted()
@@ -230,6 +232,7 @@ extension WrappedStats {
                                        uniquingKeysWith: { a, _ in a })
         stats.findHabits(sorted: sorted, content: content, calendar: calendar)
         stats.findPeople(sorted: sorted, content: content, calendar: calendar, nameFor: nameFor)
+        stats.findVocabulary(content: content, nameFor: nameFor, calendar: calendar)
         return stats
     }
 

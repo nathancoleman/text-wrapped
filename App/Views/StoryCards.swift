@@ -33,6 +33,7 @@ struct StoryCard: View {
         case .streak: StreakCard(stats: stats, palette: p)
         case .words: WordsCard(stats: stats, palette: p)
         case .signature: SignatureCard(stats: stats, palette: p)
+        case .vocabulary: VocabularyCard(stats: stats, palette: p)
         case .emoji: EmojiCard(stats: stats, palette: p)
         case .reactions: ReactionsCard(stats: stats, palette: p)
         case .love: LoveCard(stats: stats, palette: p)

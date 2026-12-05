@@ -200,6 +200,8 @@ final class AppModel {
             var stats = WrappedStats.compute(messages: messages, title: "t", otherName: "o", isGroup: c.isGroup, nameFor: { _ in "x" })
             let candidates = stats.photos.count
             stats.resolvePhotos(root: root)
+            let vocab = stats.vocabulary ?? []
+            lines.append("thread \(i + 1) vocabulary: \(vocab.filter { !$0.isPhrase }.count) words, \(vocab.filter(\.isPhrase).count) phrases, used by 2+ people \(vocab.filter { $0.users.count >= 2 }.count)")
             let thumbs = c.handles.filter { contacts.thumbnail(for: $0) != nil }.count
             let photosAvail = c.handles.filter { contacts.photo(for: $0) != nil }.count
             lines.append("thread \(i + 1): messages \(messages.count), with attachment flag \(withAttachmentFlag), image paths \(photoPaths.count), on disk \(existing.count), extensions \(exts), wrap candidates \(candidates), resolved \(stats.photos.count), years with photo \(stats.chapters.filter { $0.photoPath != nil }.count)/\(stats.chapters.count), firstPhoto \(stats.firstPhoto != nil) earliestSaved \(stats.firstPhotoIsEarliestSaved == true), handles \(c.handles.count), contact ids \(c.handles.filter { contacts.contactIDs[$0] != nil }.count), thumbnails \(thumbs), full photos \(photosAvail), group photo path \(c.groupPhotoPath != nil)")

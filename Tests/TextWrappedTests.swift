@@ -512,8 +512,45 @@ final class PersonMergeTests: XCTestCase {
         }
         let names = ["5550001111": "Caylie", "5552223333": "Katherine"]
         let s = WrappedStats.compute(messages: messages, title: "Crew", otherName: "Crew", isGroup: true, nameFor: { names[$0] ?? "?" })
-        XCTAssertEqual(s.leaderboard.map(\.label), ["You", "Caylie", "Katherine"])
+        XCTAssertEqual(s.leaderboard.map(\.label), ["You", "Caylie", "Katherine"], "Caylie and Katherine tie at 3; ties sort by name")
         XCTAssertEqual(s.leaderboard.first { $0.label == "Caylie" }?.count, 3, "phone (1) + email (2)")
         XCTAssertEqual(s.people?.filter { $0.name == "Caylie" }.count, 1)
+    }
+}
+
+final class VocabularyTests: XCTestCase {
+    func testFindsMadeUpWordsNotNamesOrStretchedWords() {
+        var messages: [ChatMessage] = []
+        var t = Date(timeIntervalSinceReferenceDate: 700_000_000)
+        let lines: [(String, String)] = [
+            ("", "that was such a blorbo move"), ("5551112222", "so blorbo of you"), ("", "Caylie is coming over"),
+            ("5551112222", "soooo tired"), ("", "classic snackrifice"), ("5551112222", "goblin hours GOBLINSLOT"),
+            ("", "lol ok"), ("5551112222", "yesss"),
+            // Inside words are shared: both people use them.
+            ("5551112222", "total snackrifice"), ("", "it's goblin hours GOBLINSLOT"),
+        ]
+        for day in 0..<8 {
+            t.addTimeInterval(86_400)
+            for (i, line) in lines.enumerated() {
+                // "goblin hours" turns up in different sentences, so it's the pair that's the phrase.
+                let text = line.1.replacingOccurrences(of: "GOBLINSLOT", with: ["tonight?", "again", "forever", "already"][day % 4])
+                messages.append(ChatMessage(guid: "\(day)-\(i)", date: t.addingTimeInterval(Double(i) * 60), isFromMe: line.0.isEmpty,
+                                            sender: line.0, text: text, reaction: nil, hasAttachment: false))
+            }
+        }
+        let s = WrappedStats.compute(messages: messages, title: "Caylie", otherName: "Caylie", isGroup: false, nameFor: { _ in "Caylie" })
+        let terms = Set(s.vocabulary?.map(\.term) ?? [])
+        XCTAssertTrue(terms.contains("blorbo"))
+        XCTAssertTrue(terms.contains("snackrifice"))
+        XCTAssertFalse(terms.contains("caylie"), "names aren't vocabulary")
+        XCTAssertFalse(terms.contains("soooo"), "stretched real words aren't made up")
+        XCTAssertFalse(terms.contains("yesss"))
+        XCTAssertTrue(terms.contains("goblin hours"), "a pair that always appears together is a phrase")
+        let blorbo = s.vocabulary!.first { $0.term == "blorbo" }!
+        XCTAssertEqual(blorbo.coinedBy, "You")
+        XCTAssertEqual(blorbo.count, 16)
+        // Used by only one person (a typo, a habit) isn't group vocabulary.
+        XCTAssertFalse(terms.contains("yesss"))
+        XCTAssertEqual(Set(blorbo.users.map(\.label)), ["You", "Caylie"])
     }
 }

@@ -5,11 +5,11 @@ import SwiftUI
 enum StoryPage: Hashable {
     case intro, firstMessage, firstPhoto
     case year(Int)
-    case milestones, total, split, starter, reply, leftOnRead, habits, awards, lovedMessages, clock, streak, funniest, words, signature, photos, emoji, reactions, love, summary
+    case milestones, total, split, starter, reply, leftOnRead, habits, awards, lovedMessages, clock, streak, funniest, words, signature, vocabulary, photos, emoji, reactions, love, summary
 
     static let recap: [StoryPage] = [
         .milestones, .total, .split, .starter, .reply, .leftOnRead, .habits, .awards, .lovedMessages, .clock, .streak,
-        .funniest, .words, .signature, .photos, .emoji, .reactions, .love, .summary,
+        .funniest, .words, .signature, .vocabulary, .photos, .emoji, .reactions, .love, .summary,
     ]
 
     var palette: Palette {
@@ -32,6 +32,7 @@ enum StoryPage: Hashable {
         case .funniest: .sunset
         case .words: .mint
         case .signature: .candy
+        case .vocabulary: .mint
         case .photos: .ocean
         case .emoji: .lime
         case .reactions: .ocean
@@ -70,6 +71,7 @@ extension WrappedStats {
             case .starter, .reply: !isGroup && me.messages > 0 && them.messages > 0
             case .signature: !isGroup && (!me.signatureWords.isEmpty || !them.signatureWords.isEmpty)
             case .words: topWords.count >= 3
+            case .vocabulary: (vocabulary?.count ?? 0) >= 1
             case .emoji: !topEmojis.isEmpty
             case .reactions: me.reactionTotal + them.reactionTotal + me.laughs + them.laughs > 0
             case .love: me.loveYous + them.loveYous > 0

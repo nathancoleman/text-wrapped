@@ -505,3 +505,39 @@ struct AwardWinners: View {
         .frame(minWidth: 52, minHeight: 52)
     }
 }
+
+/// The thread's own dictionary: made-up words and running phrases, written up like entries.
+struct VocabularyCard: View {
+    @Environment(\.era) private var era
+    let stats: WrappedStats
+    let palette: Palette
+
+    var body: some View {
+        let entries = stats.vocabulary ?? []
+        CardScaffold(palette: palette, eyebrow: stats.isGroup ? "The group dictionary" : "Your dictionary") {
+            Text(stats.isGroup ? "Words only this chat speaks." : "Words only you two use.")
+                .font(.display(36)).fixedSize(horizontal: false, vertical: true).reveal(0.1)
+            VStack(alignment: .leading, spacing: 14) {
+                ForEach(Array(entries.enumerated()), id: \.offset) { i, e in
+                    VStack(alignment: .leading, spacing: 6) {
+                        HStack(alignment: .firstTextBaseline, spacing: 8) {
+                            Text(e.term).font(.system(size: 26, weight: .bold, design: .serif)).fixedSize(horizontal: false, vertical: true)
+                            Text(e.isPhrase ? "phrase" : "word").font(.system(size: 14, weight: .regular, design: .serif)).italic().opacity(0.7)
+                        }
+                        Text("Coined by \(e.coinedBy), \(e.firstDate.formatted(.dateTime.month(.abbreviated).year())) · used \(e.count.formatted()) times on \(e.days.formatted()) days")
+                            .font(.label(13, .semibold)).opacity(0.8).fixedSize(horizontal: false, vertical: true)
+                        if e.users.count > 1 {
+                            Text(e.users.prefix(4).map { "\($0.label) \($0.count.formatted())" }.joined(separator: " · "))
+                                .font(.label(12, .bold)).opacity(0.65).fixedSize(horizontal: false, vertical: true)
+                        }
+                        ContextBubble(message: e.example)
+                    }
+                    .padding(14)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .eraPanel()
+                    .reveal(0.25 + Double(i) * 0.1)
+                }
+            }
+        }
+    }
+}

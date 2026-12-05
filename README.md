@@ -25,6 +25,7 @@ Pick a thread and tap through a story of it. It opens with your photo and your f
 - Laughs, tapbacks, and "love you"s
 - Left on read: who reads and doesn't reply for 6+ hours, the longest wait, and how fast each of you replies after reading (needs read receipts)
 - Habits, you vs. them: double texts, last word, who starts and ends the day, sorrys, questions, ALL CAPS, links, edited and unsent texts
+- The dictionary: the thread's own made-up words and running phrases (repeated, shared by at least two people, not in the system dictionary), with who coined each, when, how often, and the first time it was used
 - The awards: Novelist, Speed Demon, Night Owl, Paparazzi, Hype Person, Double Texter, Early Bird, Ghost, Apologizer
 - Year by year
 - A summary card you can share as an image
