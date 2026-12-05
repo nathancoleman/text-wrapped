@@ -6,3 +6,4 @@ DerivedData/
 *.db
 *.db-wal
 *.db-shm
+dist/
