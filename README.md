@@ -112,6 +112,10 @@ xcodebuild test -project TextWrapped.xcodeproj -scheme TextWrapped -destination 
 
 A Liquid Glass message bubble holding a rewind clock: your messages, looked back on. `scripts/make_icon.py` draws it.
 
+## Releasing the Mac app
+
+`scripts/release-mac.sh` builds a universal (Intel + Apple silicon) app, signs it with Developer ID, has Apple notarize it, and packages `dist/Text-Wrapped-<version>-universal.dmg`. It needs Xcode signed in to the team account.
+
 ## How it works
 
 - `MessagesDatabase` opens the file read-only (`immutable=1`, so WAL-mode copies work without their `-wal`/`-shm` files), lists chats, and merges iMessage and SMS threads with the same person.
