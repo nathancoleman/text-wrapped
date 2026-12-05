@@ -1,6 +1,6 @@
 """Draws the Text Wrapped icon: a Liquid Glass message bubble holding a rewind clock.
 
-Usage: python3 scripts/make_icon.py  (writes icon.png and icon-mac.png; copy them into
+Usage: python3 scripts/make_icon.py  (writes icon.png for iOS and mac-*.png for macOS; copy them into
 App/Assets.xcassets/AppIcon.appiconset/)
 """
 import sys, math
@@ -145,3 +145,8 @@ def make(glyph_color, glyph_shadow):
 if __name__ == "__main__":
     # Writes icon.png (iOS) and icon-mac.png (macOS) into the current folder.
     finish(make((255, 255, 255, 255), (150, 30, 90, 150)), "icon")
+    # macOS needs the classic icon sizes (a single 1024 entry is ignored when building the Mac app).
+    mac = Image.open("icon-mac.png").convert("RGBA")
+    for pt in [16, 32, 128, 256, 512]:
+        for scale in [1, 2]:
+            mac.resize((pt * scale, pt * scale), Image.LANCZOS).save(f"mac-{pt}@{scale}x.png")
